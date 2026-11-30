@@ -10,6 +10,7 @@ import Assistant from "./pages/Assistant";
 import Configuracoes from "./pages/Configuracoes";
 import Planeamento from "./pages/Planeamento";
 import Stock from "./pages/Stock";
+import Contratos from './pages/Contratos';
 import NotFound from "./pages/NotFound";
 import OperacoesLayout from "./pages/operacoes/OperacoesLayout";
 import AiosPage from "./pages/AiosPage";
@@ -38,6 +39,7 @@ const App = () => (
           <Route path="/funil" element={<SalesFunnel />} />
           <Route path="/planeamento" element={<Planeamento />} />
           <Route path="/stock" element={<Stock />} />
+          <Route path="/contratos" element={<Contratos />} />
           <Route path="/assistente" element={<Assistant />} />
           <Route path="/configuracoes" element={<Configuracoes />} />
           <Route path="/aios" element={<AiosPage />} />

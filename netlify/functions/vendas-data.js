@@ -33,7 +33,7 @@ export const handler = async (event) => {
     }
 
     const [vendas, spend, campanhas] = await Promise.all([
-      rest('vendas', 'id,tipo,carro_id,motorista_id,ghl_contact_id,cliente_nome,data_lead,data_entrada,data_saida,valor_total,valor_semanal,fonte,ghl_opportunity_id'),
+      rest('vendas', 'id,tipo,carro_id,motorista_id,ghl_contact_id,cliente_nome,data_lead,data_entrada,data_saida,valor_total,valor_semanal,fonte,ghl_opportunity_id,motivo_saida,tipo_cliente'),
       rest('meta_spend_daily', 'data,campaign_id,campaign_name,spend,impressions,clicks'),
       rest('campanha_oferta', 'campanha,campaign_id,oferta'),
     ]);

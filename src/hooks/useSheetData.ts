@@ -1,6 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import { supabase } from '@/integrations/supabase/client';
 import { useSourceMapping, getTipo } from '@/hooks/useSourceMapping';
 import type { SourceMapping } from '@/types/dashboard';
 import type {
@@ -85,19 +84,49 @@ async function fetchInvestmentFromAdSpend(): Promise<InvestmentEntry[]> {
   }
 }
 
+interface VendaRow {
+  id: number;
+  tipo: string;
+  ghl_contact_id: string | null;
+  cliente_nome: string;
+  fonte: string | null;
+  data_lead: string | null;
+  data_entrada: string;
+  data_saida: string | null;
+  valor_total: number | string | null;
+  valor_semanal: number | string | null;
+  motivo_saida: string | null;
+  tipo_cliente: string | null;
+}
+
+/** Contrato da tabela `vendas` no formato que o painel usa (antes vinha da sheet "Base de Dados Aquisição"). */
+export function vendaParaDriver(v: VendaRow): Driver {
+  const valor = v.tipo === 'compra' ? v.valor_total : v.valor_semanal;
+  const n = valor == null || valor === '' ? null : Number(valor);
+  return {
+    id: v.ghl_contact_id || '',
+    nome: v.cliente_nome,
+    fonte: (v.fonte || '').trim(),
+    tipoOferta: v.tipo,
+    ticket: n != null && !isNaN(n) ? n : null,
+    dataFecho: v.data_entrada,
+    dataLead: v.data_lead,
+    dataSaida: v.data_saida,
+    motivoPerda: v.motivo_saida,
+    observacoes: null,
+    tipoCliente: v.tipo_cliente,
+  };
+}
+
 async function fetchSheetData(): Promise<RawSheetData> {
-  // 1. Try legacy edge function for drivers data
+  // 1. Contratos da tabela `vendas` (Supabase Central Vianta), via função Netlify.
   let drivers: Driver[] = [];
   let fontes: string[] = [];
-  try {
-    const { data, error } = await supabase.functions.invoke('fetch-sheets-data');
-    if (!error && data?.drivers) {
-      drivers = data.drivers as Driver[];
-      fontes = data.fontes || [];
-    }
-  } catch (e) {
-    console.warn('fetch-sheets-data edge function unavailable, using fallback');
-  }
+  const res = await fetch('/.netlify/functions/vendas-data');
+  if (!res.ok) throw new Error(`Erro ao carregar as vendas (${res.status})`);
+  const data = await res.json();
+  drivers = ((data.vendas || []) as VendaRow[]).map(vendaParaDriver);
+  fontes = [...new Set(drivers.map((d) => d.fonte).filter(Boolean))].sort();
 
   // 2. Get ad spend from Supabase meta_spend_daily via Netlify function
   const metaSpendEntries = await fetchInvestmentFromAdSpend();
@@ -200,6 +229,13 @@ function computeData(raw: RawSheetData, filters: FilterState, sourceMappings: So
   // Source filter
   if (filters.source !== 'todos') {
     filtered = filtered.filter(d => d.fonte === filters.source);
+  }
+
+  // Tipo de cliente (TVDE / Investidor / Particular / por classificar)
+  if (filters.clientType && filters.clientType !== 'todos') {
+    filtered = filtered.filter(d =>
+      filters.clientType === 'por-classificar' ? !d.tipoCliente : d.tipoCliente === filters.clientType,
+    );
   }
 
   // KPIs

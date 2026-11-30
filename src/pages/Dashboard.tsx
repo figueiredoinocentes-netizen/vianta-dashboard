@@ -36,13 +36,14 @@ function getYearMonths(): string[] {
 }
 
 const Dashboard = () => {
-  const DASHBOARD_DEFAULTS = useMemo(() => ({ period: 'all', offerTypes: '', source: 'todos', selectedMonth: undefined as string | undefined, customDateFrom: undefined as string | undefined, customDateTo: undefined as string | undefined }), []);
+  const DASHBOARD_DEFAULTS = useMemo(() => ({ period: 'all', offerTypes: '', source: 'todos', clientType: 'todos', selectedMonth: undefined as string | undefined, customDateFrom: undefined as string | undefined, customDateTo: undefined as string | undefined }), []);
   const [persistedFilters, setPersistedFilters] = usePersistedFilters('dashboard-filters', DASHBOARD_DEFAULTS);
 
   const filters: FilterState = useMemo(() => ({
     period: persistedFilters.period as FilterState['period'],
     offerTypes: persistedFilters.offerTypes ? persistedFilters.offerTypes.split(',').filter(Boolean) as any : [],
     source: persistedFilters.source || 'todos',
+    clientType: persistedFilters.clientType || 'todos',
     selectedMonth: persistedFilters.selectedMonth,
     customDateFrom: persistedFilters.customDateFrom,
     customDateTo: persistedFilters.customDateTo,
@@ -53,6 +54,7 @@ const Dashboard = () => {
       period: f.period,
       offerTypes: f.offerTypes.length > 0 ? f.offerTypes.join(',') : '',
       source: f.source,
+      clientType: f.clientType || 'todos',
       selectedMonth: f.selectedMonth,
       customDateFrom: f.customDateFrom,
       customDateTo: f.customDateTo,

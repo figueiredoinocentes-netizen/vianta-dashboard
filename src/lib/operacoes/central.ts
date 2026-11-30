@@ -14,7 +14,9 @@ export type CentralType =
   | 'financeiro'
   | 'ocorrencias'
   | 'sinistros'
-  | 'estados_log';
+  | 'estados_log'
+  | 'configuracoes'
+  | 'vendas';
 
 async function readJson(r: Response) {
   return r.json().catch(() => ({}));

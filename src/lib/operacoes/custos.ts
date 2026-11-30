@@ -100,6 +100,9 @@ export function resumoCarro(carro: Carro, movs: Movimento[]) {
   // Sem a % preenchida fica a margem bruta, assinalada com `faltaPct`.
   const investidor = temInvestidor(carro);
   const pct = investidor ? pctInvestidor(carro) : null;
+  // Viatura de venda sem preço de compra (sem fatura e sem preco_compra): não há margem.
+  const faltaCompra = carro.tipo_gestao === 'Venda' && !(compra > 0);
+  const faltaPct = investidor && pct == null;
   const comissao = pct != null ? divisaoMargem(margemBruta, pct).investidor : 0;
   const margem = pct != null ? divisaoMargem(margemBruta, pct).vianta : margemBruta;
   return {
@@ -107,7 +110,10 @@ export function resumoCarro(carro: Carro, movs: Movimento[]) {
     investidor,
     pctInvestidor: pct,
     comissaoInvestidor: comissao,
-    faltaPct: investidor && pct == null,
+    faltaPct,
+    faltaCompra,
+    /** Margem não se mostra: falta o preço de compra ou a % do investidor. */
+    semMargem: faltaCompra || faltaPct,
     custos,
     receitas,
     receita: carro.tipo_gestao === 'Venda' ? receitaVenda : receitas,

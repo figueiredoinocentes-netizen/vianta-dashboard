@@ -243,7 +243,7 @@ export function VendasViaturas() {
                       {m.valor_sem_iva != null ? `${eur(toNum(m.valor_sem_iva))} s/ IVA` : 's/ IVA por indicar'}
                     </div>
                     <div className={margem == null ? 'text-amber-500' : margem < 0 ? 'text-destructive' : 'text-emerald-500'}>
-                      Margem bruta: {margem == null ? '— (falta % investidor)' : eur(margem)}
+                      Margem bruta: {margem == null ? '— (falta preço de compra ou % do investidor)' : eur(margem)}
                     </div>
                   </div>
                 </div>

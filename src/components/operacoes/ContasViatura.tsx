@@ -105,7 +105,7 @@ function MargemViatura({ r }: { r: ReturnType<typeof resumoCarro> }) {
         <>
           <div className="flex items-baseline justify-between text-xs">
             <span>Resultado s/ IVA (antes da comissão)</span>
-            <span>{eur(r.margemBruta)}</span>
+            <span>{r.faltaCompra ? '—' : eur(r.margemBruta)}</span>
           </div>
           {r.pctInvestidor != null && (
             <div className="flex justify-between text-xs">
@@ -117,11 +117,16 @@ function MargemViatura({ r }: { r: ReturnType<typeof resumoCarro> }) {
       )}
       <div className="flex items-baseline justify-between border-t border-border pt-1 text-sm font-semibold">
         <span>Margem bruta (Vianta, s/ IVA)</span>
-        {r.faltaPct ? <span className="text-amber-500">—</span> : <span className={tom(r.margem)}>{eur(r.margem)}</span>}
+        {r.semMargem ? <span className="text-amber-500">—</span> : <span className={tom(r.margem)}>{eur(r.margem)}</span>}
       </div>
       <div className="text-[11px] text-muted-foreground">
         Venda − compra − custos{r.investidor ? ' − comissão do investidor' : ''}, tudo s/ IVA.
       </div>
+      {r.faltaCompra && (
+        <p className="text-[11px] text-amber-500">
+          Falta o preço de compra (fatura de compra ou Características → Preço de compra).
+        </p>
+      )}
       {r.faltaPct && (
         <p className="text-[11px] text-amber-500">
           Falta a comissão do investidor (Características → Comissão do investidor).
