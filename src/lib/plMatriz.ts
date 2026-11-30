@@ -1,0 +1,238 @@
+// P&L — Matriz de margem bruta por área de negócio (TVDE / Turismo / Stand).
+// Estrutura da sheet "MATRIZ DE MARGEM POR ÁREA DE NEGÓCIO" (Dos Inocentes, Lda), 2026-11-30.
+// Tudo s/ IVA. Fonte: tabela `financeiro` (+ `carros` para o custo das vendas do Stand).
+import { precoCompra, toNum } from '@/lib/operacoes/custos';
+import type { Carro, Movimento } from '@/lib/operacoes/types';
+
+export const AREAS = ['TVDE', 'Turismo', 'Stand'] as const;
+export type Area = (typeof AREAS)[number];
+export type Valores = Record<Area, number>;
+
+export type LinhaId =
+  | 'plataformas' | 'garagem' | 'turismo'
+  | 'custo_vendas' | 'pessoal' | 'motoristas' | 'comissoes_investidores' | 'comissoes_plataformas'
+  | 'seguros' | 'combustiveis' | 'manutencao' | 'portagens' | 'outros';
+
+export interface LinhaDef {
+  id: LinhaId;
+  nome: string;
+  grupo: 'rendimentos' | 'gastos';
+  /** Fonte de informação (da matriz). */
+  fonte: string;
+  /** Naturezas do custo (coluna `categoria` do financeiro) que caem nesta linha. */
+  naturezas?: string[];
+  /** A fonte ainda não está ligada ao dashboard. */
+  porLigar?: boolean;
+  /** Linha com % de imputação estimada (editável nos critérios). */
+  imputavel?: boolean;
+}
+
+export const LINHAS: LinhaDef[] = [
+  { id: 'plataformas', nome: 'Plataformas', grupo: 'rendimentos', fonte: 'Ficheiros da Uber e Bolt (faturação Dos Inocentes a clientes). Hoje: faturas emitidas com centro TVDE.', porLigar: true },
+  { id: 'garagem', nome: 'Garagem', grupo: 'rendimentos', fonte: 'Vendas e outros proveitos da Gestão de Frota, validados com as faturas emitidas (centro Stand).' },
+  { id: 'turismo', nome: 'Turismo', grupo: 'rendimentos', fonte: 'Faturas emitidas do Turismo (centro Turismo).' },
+  { id: 'custo_vendas', nome: 'Custo das vendas', grupo: 'gastos', fonte: 'Valor de compra e custos da viatura (Gestão de Frota), das viaturas vendidas no período.' },
+  { id: 'pessoal', nome: 'Pessoal', grupo: 'gastos', fonte: 'Recibos verdes / faturas e mapa de ordenados (natureza "Pessoal"), imputados por pessoa.', naturezas: ['Pessoal'] },
+  { id: 'motoristas', nome: 'Motoristas', grupo: 'gastos', fonte: 'Pagamentos a motoristas (Gestão de Motoristas; para já manual).', naturezas: ['Pagamento a motoristas'], porLigar: true },
+  { id: 'comissoes_investidores', nome: 'Comissões a investidores', grupo: 'gastos', fonte: 'Recibos (Gestão de Motoristas; para já manual).', naturezas: ['Comissão a investidores'], porLigar: true },
+  { id: 'comissoes_plataformas', nome: 'Comissões a plataformas', grupo: 'gastos', fonte: 'Ficheiros da Uber e Bolt (dedução da comissão).', naturezas: ['Comissão de plataformas'], porLigar: true },
+  { id: 'seguros', nome: 'Seguros', grupo: 'gastos', fonte: 'Prémios anuais/mensais, com % a imputar estimada.', naturezas: ['Seguro'], imputavel: true },
+  { id: 'combustiveis', nome: 'Combustíveis', grupo: 'gastos', fonte: 'Ficheiro Prio (ou manual), com % a imputar estimada.', naturezas: ['Combustível / Energia'], imputavel: true },
+  { id: 'manutencao', nome: 'Manutenção', grupo: 'gastos', fonte: 'Gestão de Frota (ou pasta de documentos validados).', naturezas: ['Manutenção', 'Preparação', 'Pneus', 'Avaria'] },
+  { id: 'portagens', nome: 'Portagens', grupo: 'gastos', fonte: 'Gestão de Motoristas (manual, com imputação estimada).', naturezas: ['Portagens e estacionamento'], imputavel: true },
+  { id: 'outros', nome: 'Outros pagamentos', grupo: 'gastos', fonte: 'Imputação manual ou pasta de documentos validados (todas as outras naturezas).' },
+];
+
+/** Naturezas do custo usadas pela matriz (para sugerir no registo de faturas). */
+export const NATUREZAS_PL = LINHAS.flatMap((l) => l.naturezas || []);
+
+export type Pct = Partial<Record<Area, number>>;
+export interface CriteriosPL {
+  /** % por área para as linhas imputáveis. Sem entrada = conta o centro de custo de cada fatura. */
+  linhas: Partial<Record<LinhaId, Pct>>;
+  /** Imputação do Pessoal por pessoa (procura o nome no fornecedor/descrição). */
+  pessoal: { nome: string; pct: Pct }[];
+}
+
+export const CRITERIOS_PADRAO: CriteriosPL = {
+  linhas: {},
+  pessoal: [
+    { nome: 'Francisco', pct: { TVDE: 50, Stand: 50 } },
+    { nome: 'Thaís', pct: { TVDE: 50, Stand: 50 } },
+    { nome: 'Zeca', pct: { TVDE: 100 } },
+    { nome: 'Pedro', pct: { Turismo: 100 } },
+  ],
+};
+
+export function lerCriterios(json: string | null | undefined): CriteriosPL {
+  try {
+    const c = JSON.parse(json || '');
+    return { linhas: c.linhas || {}, pessoal: Array.isArray(c.pessoal) ? c.pessoal : CRITERIOS_PADRAO.pessoal };
+  } catch {
+    return CRITERIOS_PADRAO;
+  }
+}
+
+const zero = (): Valores => ({ TVDE: 0, Turismo: 0, Stand: 0 });
+const norm = (t: string | null | undefined) => (t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const sv = (m: Movimento) => Math.abs(toNum(m.valor_sem_iva ?? m.valor));
+const eArea = (c: string | null | undefined): c is Area => (AREAS as readonly string[]).includes(c || '');
+
+// Mesmas regras do P&L anterior para identificar receitas e custos.
+const anulada = (m: Movimento) => (m.descricao || '').startsWith('[ANULADA]');
+const eSaft = (m: Movimento) => (m.n_documento || '').startsWith('SAFT ');
+const eVendaViatura = (m: Movimento) => m.tipo === 'Venda' && !eSaft(m) && toNum(m.valor) > 0;
+const eReceitaSaft = (m: Movimento) => eSaft(m) && m.tipo !== 'Venda' && !anulada(m) && toNum(m.valor) > 0;
+export const eReceita = (m: Movimento) => eReceitaSaft(m) || eVendaViatura(m);
+export const eGasto = (m: Movimento) =>
+  !eSaft(m) && m.tipo !== 'Compra' && (toNum(m.valor) < 0 || (toNum(m.valor) === 0 && (m.tipo === 'Custo' || m.tipo === 'Despesa')));
+
+/** Reparte um valor pelas áreas segundo as %; o que não somar 100% fica por imputar. */
+function repartir(valor: number, pct: Pct, alvo: Valores): number {
+  let usado = 0;
+  for (const a of AREAS) {
+    const p = Number(pct[a] || 0);
+    if (p > 0) {
+      alvo[a] += (valor * p) / 100;
+      usado += p;
+    }
+  }
+  return usado >= 100 ? 0 : (valor * (100 - usado)) / 100;
+}
+
+export interface ResultadoPL {
+  linhas: Record<LinhaId, Valores>;
+  rendimentos: Valores;
+  gastos: Valores;
+  margem: Valores;
+  /** Custos do centro "Geral" (estrutura): fora da margem bruta. */
+  estrutura: number;
+  /** Movimentos sem centro de custo (nem regra que os impute). */
+  porClassificar: { receita: number; gastos: number; n: number };
+  /** Custos de viaturas do Stand ainda não vendidas (no período): em stock, fora da margem. */
+  emStock: number;
+  /** Viaturas vendidas no período (custo das vendas). */
+  nVendas: number;
+  /** Dessas, quantas não têm preço de compra (custo das vendas incompleto). */
+  semPrecoCompra: number;
+}
+
+/**
+ * Calcula a matriz para os movimentos de um período (`noPeriodo`).
+ * Custo das vendas (Stand): por cada venda de viatura no período, compra + todos os custos dessa viatura.
+ * Por isso os custos das viaturas de venda não entram nas outras linhas (nem em dobro, nem em stock).
+ */
+export function calcularMatriz(
+  movs: Movimento[],
+  carros: Carro[],
+  noPeriodo: (m: Movimento) => boolean,
+  criterios: CriteriosPL = CRITERIOS_PADRAO,
+): ResultadoPL {
+  const linhas = Object.fromEntries(LINHAS.map((l) => [l.id, zero()])) as Record<LinhaId, Valores>;
+  const porClassificar = { receita: 0, gastos: 0, n: 0 };
+  let estrutura = 0;
+  let emStock = 0;
+
+  const carroPorId = new Map(carros.map((c) => [c.id, c]));
+  const carroPorMatricula = new Map(carros.filter((c) => c.matricula).map((c) => [norm(c.matricula).replace(/\s/g, ''), c]));
+  const linhaDaNatureza = new Map<string, LinhaId>();
+  for (const l of LINHAS) for (const n of l.naturezas || []) linhaDaNatureza.set(norm(n), l.id);
+
+  // ── Vendas de viaturas (todas as datas): venda registada no dashboard ou fatura SAF-T com a matrícula ──
+  const carroDaReceita = (m: Movimento): number | null => {
+    if (eVendaViatura(m)) return m.carro_id ?? null;
+    if (!eReceitaSaft(m) || m.centro_custo !== 'Stand') return null;
+    const mat = (m.descricao || '').toUpperCase().match(/\b([A-Z0-9]{2}-[A-Z0-9]{2}-[A-Z0-9]{2})\b/);
+    return (mat && carroPorMatricula.get(norm(mat[1]))?.id) ?? null;
+  };
+  const dataVenda = new Map<number, string>(); // carro → data da 1.ª venda
+  const temFaturaSaft = new Set<number>();
+  for (const m of movs) {
+    const cid = carroDaReceita(m);
+    if (cid == null) continue;
+    if (eReceitaSaft(m)) temFaturaSaft.add(cid);
+    const d = (m.data || '').slice(0, 10);
+    if (!dataVenda.has(cid) || d < dataVenda.get(cid)!) dataVenda.set(cid, d);
+  }
+
+  // ── Rendimentos ──
+  const carrosVendidos = new Set<number>(); // vendidos no período
+  for (const m of movs) {
+    if (!noPeriodo(m) || !eReceita(m)) continue;
+    const cid = carroDaReceita(m);
+    if (cid != null) carrosVendidos.add(cid);
+    // A mesma venda registada no dashboard e faturada (SAF-T) conta só pela fatura.
+    if (eVendaViatura(m) && cid != null && temFaturaSaft.has(cid)) continue;
+    const area = eVendaViatura(m) ? 'Stand' : m.centro_custo;
+    if (!eArea(area)) {
+      porClassificar.receita += sv(m);
+      porClassificar.n++;
+      continue;
+    }
+    linhas[area === 'TVDE' ? 'plataformas' : area === 'Stand' ? 'garagem' : 'turismo'][area] += sv(m);
+  }
+
+  // ── Custo das vendas (Stand): compra + custos da viatura até à data da venda ──
+  const custoAteVenda = (m: Movimento) =>
+    m.carro_id != null && dataVenda.has(m.carro_id) && (m.data || '').slice(0, 10) <= dataVenda.get(m.carro_id)!;
+  let semPrecoCompra = 0;
+  for (const cid of carrosVendidos) {
+    const carro = carroPorId.get(cid);
+    const doCarro = movs.filter((m) => m.carro_id === cid);
+    const custos = doCarro.filter((m) => eGasto(m) && custoAteVenda(m)).reduce((s, m) => s + sv(m), 0);
+    const compra = carro ? precoCompra(carro, doCarro) : 0;
+    if (!(compra > 0)) semPrecoCompra++;
+    linhas.custo_vendas.Stand += compra + custos;
+  }
+  const eViaturaEmStock = (m: Movimento) =>
+    m.carro_id != null && !dataVenda.has(m.carro_id) && carroPorId.get(m.carro_id)?.tipo_gestao === 'Venda';
+
+  // ── Restantes gastos ──
+  const imputaveis = new Map<LinhaId, number>();
+  for (const m of movs) {
+    if (!noPeriodo(m) || !eGasto(m)) continue;
+    if (custoAteVenda(m)) continue; // custo da viatura vendida: está no custo das vendas (do período da venda)
+    if (eViaturaEmStock(m)) {
+      emStock += sv(m);
+      continue;
+    }
+    const linha = linhaDaNatureza.get(norm(m.categoria)) || 'outros';
+    const valor = sv(m);
+
+    if (linha === 'pessoal') {
+      const quem = norm(`${m.contraparte || ''} ${m.descricao || ''}`);
+      const regra = criterios.pessoal.find((p) => p.nome && quem.includes(norm(p.nome)));
+      if (regra) {
+        const resto = repartir(valor, regra.pct, linhas.pessoal);
+        if (resto) { porClassificar.gastos += resto; porClassificar.n++; }
+        continue;
+      }
+    }
+    const pct = criterios.linhas[linha];
+    if (pct && Object.values(pct).some((p) => Number(p) > 0)) {
+      imputaveis.set(linha, (imputaveis.get(linha) || 0) + valor);
+      continue;
+    }
+    if (eArea(m.centro_custo)) linhas[linha][m.centro_custo] += valor;
+    else if (m.centro_custo === 'Geral') estrutura += valor;
+    else { porClassificar.gastos += valor; porClassificar.n++; }
+  }
+  for (const [linha, total] of imputaveis) {
+    const resto = repartir(total, criterios.linhas[linha]!, linhas[linha]);
+    if (resto) porClassificar.gastos += resto;
+  }
+
+  const soma = (grupo: LinhaDef['grupo']) => {
+    const t = zero();
+    for (const l of LINHAS) if (l.grupo === grupo) for (const a of AREAS) t[a] += linhas[l.id][a];
+    return t;
+  };
+  const rendimentos = soma('rendimentos');
+  const gastos = soma('gastos');
+  const margem = zero();
+  for (const a of AREAS) margem[a] = rendimentos[a] - gastos[a];
+
+  return { linhas, rendimentos, gastos, margem, estrutura, porClassificar, emStock, nVendas: carrosVendidos.size, semPrecoCompra };
+}
+
+export const totalDe = (v: Valores) => AREAS.reduce((s, a) => s + v[a], 0);
