@@ -66,9 +66,22 @@ export async function sincronizar() {
     });
   }
 
+  // Contact ID vem da RAW_LEADS (coluna "Contact ID"), procurado pelo ID da oportunidade,
+  // quando o contrato ainda não o tem gravado.
+  const raw = await sheets(token, `/values/${encodeURIComponent('RAW_LEADS!A1:Z')}`);
+  const [cab = [], ...rows] = raw.values || [];
+  const iId = cab.indexOf('ID');
+  const iContact = cab.indexOf('Contact ID');
+  const contactoPorOp = new Map();
+  if (iId >= 0 && iContact >= 0) {
+    for (const r of rows) if (r[iId] && r[iContact]) contactoPorOp.set(String(r[iId]).trim(), String(r[iContact]).trim());
+  }
+
   const agora = new Date().toISOString().slice(0, 16).replace('T', ' ');
   const linhas = lista.map((c) => [
-    c.id, c.ghl_opportunity_id || '', c.ghl_contact_id || '', PRODUTO[c.tipo] || c.tipo,
+    c.id, c.ghl_opportunity_id || '',
+    c.ghl_contact_id || contactoPorOp.get(c.ghl_opportunity_id || '') || '',
+    PRODUTO[c.tipo] || c.tipo,
     c.data_entrada || '', c.data_saida || '',
     Number(c.receita_sem_iva) || 0, c.margem_bruta == null ? '' : Number(c.margem_bruta),
     c.estado === 'provisorio' ? 'Provisório' : 'Validado', agora,
