@@ -7,6 +7,12 @@
 -- A margem do carro (carros.margem_bruta) não muda: continua a ser a margem de toda a vida do carro.
 -- Corrida no SQL Editor do Central Vianta (tuwcllpwvxzmrgrqviqu). Idempotente.
 
+-- financeiro.data é text (formato AAAA-MM-DD). Conversão segura para date.
+create or replace function public.vianta_to_date(t text) returns date
+language sql immutable as $$
+  select case when t ~ '^\d{4}-\d{2}-\d{2}' then left(t, 10)::date end
+$$;
+
 -- ─────────────────────────────────────────────────────────────
 -- 1. vendas = contratos
 -- ─────────────────────────────────────────────────────────────
@@ -61,13 +67,13 @@ begin
     insert into public.vendas (tipo, carro_id, cliente_nome, ghl_opportunity_id, data_entrada, data_saida,
                                valor_total, registado_por, fonte)
     values ('compra', new.carro_id, coalesce(nullif(new.contraparte, ''), '(sem nome)'), new.ghl_lead_id,
-            new.data, new.data, new.valor, 'financeiro', null)
+            public.vianta_to_date(new.data), public.vianta_to_date(new.data), new.valor, 'financeiro', null)
     returning id into vid;
   else
     -- Completa o contrato existente sem apagar o que já lá estava.
     update public.vendas v set
       ghl_opportunity_id = coalesce(v.ghl_opportunity_id, new.ghl_lead_id),
-      data_saida         = coalesce(v.data_saida, new.data),
+      data_saida         = coalesce(v.data_saida, public.vianta_to_date(new.data)),
       valor_total        = coalesce(v.valor_total, new.valor)
     where v.id = vid;
   end if;
@@ -105,14 +111,16 @@ language sql stable as $$
          and (
            -- b) aluguer: custos dentro do período
            (v.tipo = 'aluguer'
-             and f.data >= v.data_entrada and f.data <= coalesce(v.data_saida, current_date))
+             and public.vianta_to_date(f.data) >= v.data_entrada
+             and public.vianta_to_date(f.data) <= coalesce(v.data_saida, current_date))
            or
            -- c) compra: custos que não caem em nenhum aluguer desse carro
            (v.tipo = 'compra'
              and not exists (
                select 1 from public.vendas a
                 where a.tipo = 'aluguer' and a.carro_id = f.carro_id
-                  and f.data >= a.data_entrada and f.data <= coalesce(a.data_saida, current_date)))
+                  and public.vianta_to_date(f.data) >= a.data_entrada
+                  and public.vianta_to_date(f.data) <= coalesce(a.data_saida, current_date)))
          )
        )
      )
