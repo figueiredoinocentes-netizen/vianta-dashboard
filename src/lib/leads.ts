@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 export interface Lead {
-  /** ID da lead no GHL (coluna "ID") — é o que fica em `financeiro.ghl_lead_id`. */
+  /** ID da oportunidade no GHL (coluna "ID" da RAW_LEADS). Gravado em `financeiro.ghl_lead_id`; o trigger passa-o para `vendas.ghl_opportunity_id`. */
   id: string;
   nome: string;
   email: string;

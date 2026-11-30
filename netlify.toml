@@ -14,6 +14,10 @@
 [functions]
   directory = "netlify/functions"
 
+# Aba PROVEITOS da DB Leads Log (vendas/margem por contrato para a agência). Todos os dias às 05:00 UTC.
+[functions."proveitos-sync"]
+  schedule = "0 5 * * *"
+
 [[redirects]]
   from = "/*"
   to = "/index.html"
