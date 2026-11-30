@@ -86,3 +86,16 @@ describe('margem com venda registada no Financeiro', () => {
     expect(r.margem).toBe(18000 - 15000);
   });
 });
+
+describe('resumoCarro sem dados para a margem', () => {
+  it('viatura de venda sem preço de compra: semMargem', () => {
+    const r = resumoCarro({ id: 1, tipo_gestao: 'Venda', estado: 'Vendido', preco_compra: null, preco_venda: '20000' } as unknown as Carro, []);
+    expect(r.faltaCompra).toBe(true);
+    expect(r.semMargem).toBe(true);
+  });
+  it('investidor sem %: semMargem', () => {
+    const r = resumoCarro({ id: 1, tipo_gestao: 'Venda', estado: 'Vendido', preco_compra: '10000', preco_venda: '20000', investidor_id: 7, proprietario: 'X', pct_investidor: null } as unknown as Carro, []);
+    expect(r.faltaCompra).toBe(false);
+    expect(r.semMargem).toBe(true);
+  });
+});

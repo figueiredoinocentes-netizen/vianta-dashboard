@@ -40,7 +40,10 @@ export function MargensFrota({ carros }: { carros: Carro[] }) {
       .filter((x) =>
         filtro === 'todas' ? true : filtro === 'vendidas' ? x.r.vendido : x.c.tipo_gestao === filtro,
       )
-      .sort((a, b) => (asc ? a.r.margem - b.r.margem : b.r.margem - a.r.margem));
+      .sort((a, b) =>
+        // Sem margem (faltam dados) vai sempre para o fim.
+        a.r.semMargem !== b.r.semMargem ? (a.r.semMargem ? 1 : -1) : asc ? a.r.margem - b.r.margem : b.r.margem - a.r.margem,
+      );
   }, [carros, movs, ocorrencias, filtro, soComDados, asc]);
 
   const tot = linhas.reduce(
@@ -48,7 +51,7 @@ export function MargensFrota({ carros }: { carros: Carro[] }) {
       compra: t.compra + x.r.compra,
       custos: t.custos + x.r.custos,
       receita: t.receita + x.r.receita,
-      margem: t.margem + (x.r.faltaPct ? 0 : x.r.margem),
+      margem: t.margem + (x.r.semMargem ? 0 : x.r.margem),
     }),
     { compra: 0, custos: 0, receita: 0, margem: 0 },
   );
@@ -145,7 +148,10 @@ export function MargensFrota({ carros }: { carros: Carro[] }) {
                   <TableCell
                     className={'text-right font-semibold ' + (r.margem < 0 ? 'text-destructive' : 'text-emerald-500')}
                   >
-                    {r.faltaPct ? '—' : eur(r.margem)}
+                    {r.semMargem ? '—' : eur(r.margem)}
+                    {r.faltaCompra && (
+                      <div className="text-[10px] font-normal text-amber-500">falta preço de compra</div>
+                    )}
                     {r.faltaPct && (
                       <div className="text-[10px] font-normal text-amber-500">falta % investidor</div>
                     )}
@@ -157,7 +163,7 @@ export function MargensFrota({ carros }: { carros: Carro[] }) {
                     )}
                   </TableCell>
                   <TableCell className="text-right text-xs text-muted-foreground">
-                    {r.receita && !r.faltaPct ? `${Math.round((r.margem / r.receita) * 100)}%` : '—'}
+                    {r.receita && !r.semMargem ? `${Math.round((r.margem / r.receita) * 100)}%` : '—'}
                   </TableCell>
                 </TableRow>
               ))}
