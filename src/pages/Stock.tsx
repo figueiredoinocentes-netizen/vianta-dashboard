@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import { Car, ChevronLeft, ChevronRight, Copy, FileText, Images, Search } from 'lucide-react';
+import { Car, ChevronLeft, Pencil, ReceiptText, ChevronRight, Copy, FileText, Images, Search } from 'lucide-react';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -9,9 +9,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { normalizeText } from '@/lib/operacoes/constants';
 import type { Carro } from '@/lib/operacoes/types';
-import { useAlterarEstado, useCarros, useUpdateCarroField } from '@/hooks/useOperacoes';
+import { useAlterarEstado, useCarros, useConfiguracoes, useGuardarConfiguracao, useUpdateCarroField } from '@/hooks/useOperacoes';
+import { Textarea } from '@/components/ui/textarea';
 import { NomeViatura } from '@/components/operacoes/NomeViatura';
 import { nomeCarro } from '@/lib/operacoes/identidadeViatura';
+import { descricaoCombustivel } from '@/lib/operacoes/combustivel';
 import { ESTADOS_EDITAVEIS_VENDA, indisponivelParaOferta, visivelNoStockComercial } from '@/lib/operacoes/stockComercial';
 
 /**
@@ -46,7 +48,17 @@ const vazio = (v: unknown) => v == null || String(v).trim() === '';
 const simulacaoCreditoIncompleta = (v: Carro) =>
   [v.credito_120_meses, v.credito_60_meses, v.credito_48_meses].some(vazio);
 const txt = (v: unknown) => (vazio(v) ? '—' : String(v));
-const eur = (v: unknown, sufixo = '') => (vazio(v) ? '—' : `${v} €${sufixo}`);
+/** Valor com ponto nos milhares: "40999" → "40.999", "1128,5" → "1.128,50". Texto não numérico fica igual. */
+function milhares(v: unknown): string {
+  let t = String(v).trim().replace(/\s/g, '').replace(/€/g, '');
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) t = t.replace(/\./g, ''); // já vinha com pontos
+  t = t.replace(',', '.');
+  const n = Number(t);
+  if (!Number.isFinite(n)) return String(v).trim();
+  const [int, dec] = (Number.isInteger(n) ? String(n) : n.toFixed(2)).split('.');
+  return int.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (dec ? `,${dec}` : '');
+}
+const eur = (v: unknown, sufixo = '') => (vazio(v) ? '—' : `${milhares(v)} €${sufixo}`);
 const km = (v: unknown) => (vazio(v) ? '—' : `${v} km`);
 
 function dataPt(v: string | null | undefined) {
@@ -79,6 +91,15 @@ async function fotoComoJpeg(url: string, nome: string): Promise<File> {
   return new File([jpeg], nome, { type: 'image/jpeg' });
 }
 
+/** Venda com IVA a 23%: o IVA é dedutível para empresas e ENI. */
+const ivaDedutivel = (v: Carro) => Number(v.iva_venda) === 23;
+const TEXTO_IVA_DEDUTIVEL = 'IVA dedutível para Empresas e ENI (empresário em nome individual)';
+/** Preço de venda sem IVA (23%), arredondado ao euro. */
+function precoSemIva(v: Carro): number | null {
+  const n = valorNumerico(v, 'Venda');
+  return n == null ? null : Math.round(n / 1.23);
+}
+
 function precoPrincipal(v: Carro, gestao: Gestao) {
   return gestao === 'Aluguer'
     ? eur(v.valor_aluguer_semanal, '/sem')
@@ -103,8 +124,27 @@ const ITENS_OFERTA_ALUGUER = [
   'App com histórico de despesas e ganhos',
 ];
 
+type Ofertas = { venda: string[]; aluguer: string[] };
+
 /** Pontos da oferta no texto copiado (sem a substituição garantida, por indicação do Francisco). */
-const ITENS_RESUMO_ALUGUER = ITENS_OFERTA_ALUGUER.filter((i) => !i.startsWith('Viatura de substituição'));
+const itensResumoAluguer = (itens: string[]) => itens.filter((i) => !i.startsWith('Viatura de substituição'));
+
+const linhas = (t: string | null | undefined) => (t || '').split('\n').map((l) => l.trim()).filter(Boolean);
+
+/**
+ * Pontos da Oferta Venda/Aluguer TVDE. Vêm da tabela `configuracoes` (editáveis no
+ * dashboard, iguais para todas as viaturas); sem lá estarem usa os pontos de base.
+ */
+function useOfertas(): Ofertas {
+  const { data } = useConfiguracoes();
+  const valor = (chave: string) => linhas(data?.find((c) => c.chave === chave)?.valor);
+  const venda = valor('oferta_venda');
+  const aluguer = valor('oferta_aluguer');
+  return {
+    venda: venda.length ? venda : ITENS_OFERTA_VENDA,
+    aluguer: aluguer.length ? aluguer : ITENS_OFERTA_ALUGUER,
+  };
+}
 
 /** Valores dos planos de pagamento da caução. */
 function planosCaucao(v: Carro) {
@@ -124,9 +164,9 @@ function urlProposta(v: Carro, gestao: Gestao) {
   return `${URL_PROPOSTAS}?carro=${v.id}&tipo=${gestao === 'Aluguer' ? 'aluguer' : 'venda'}`;
 }
 
-function resumoWhatsApp(v: Carro, gestao: Gestao) {
+function resumoWhatsApp(v: Carro, gestao: Gestao, ofertas: Ofertas) {
   const titulo = nomeCarro(v);
-  const specs = [v.ano, vazio(v.kms_atuais) ? null : `${v.kms_atuais} km`, v.combustivel, v.caixa, v.cor]
+  const specs = [v.ano, vazio(v.kms_atuais) ? null : `${v.kms_atuais} km`, descricaoCombustivel(v), v.caixa, v.cor]
     .filter((x) => !vazio(x))
     .join(' · ');
   const disponivel = (() => {
@@ -147,7 +187,7 @@ function resumoWhatsApp(v: Carro, gestao: Gestao) {
         .filter(Boolean)
         .join('\n'),
     );
-    blocos.push(['*Oferta Vianta:*', ...ITENS_RESUMO_ALUGUER.map((i) => `• ${i}`)].join('\n'));
+    blocos.push(['*Oferta Vianta:*', ...itensResumoAluguer(ofertas.aluguer).map((i) => `• ${i}`)].join('\n'));
     const c = planosCaucao(v);
     blocos.push(
       [
@@ -161,6 +201,7 @@ function resumoWhatsApp(v: Carro, gestao: Gestao) {
     blocos.push(
       [
         `*Preço:* ${eur(v.preco_venda)}`,
+        ivaDedutivel(v) ? `*Preço s/ IVA:* ${eur(precoSemIva(v))} — ${TEXTO_IVA_DEDUTIVEL}` : '',
         vazio(v.categorias_tvde) ? '' : `*Categorias TVDE:* ${v.categorias_tvde}`,
       ]
         .filter(Boolean)
@@ -168,9 +209,9 @@ function resumoWhatsApp(v: Carro, gestao: Gestao) {
     );
     const cred = [['120 meses', v.credito_120_meses], ['60 meses', v.credito_60_meses], ['48 meses', v.credito_48_meses]]
       .filter(([, x]) => !vazio(x))
-      .map(([l, x]) => `• ${l}: ${x} €/mês`);
+      .map(([l, x]) => `• ${l}: ${eur(x, '/mês')}`);
     if (cred.length) blocos.push(['*Crédito (prestação):*', ...cred].join('\n'));
-    blocos.push(['*Oferta Vianta:*', ...itensOfertaVenda(v).map((i) => `• ${i}`)].join('\n'));
+    blocos.push(['*Oferta Vianta:*', ...itensOfertaVenda(v, ofertas.venda).map((i) => `• ${i}`)].join('\n'));
   }
   if (disponivel) blocos.push(disponivel);
   return blocos.join('\n\n');
@@ -182,17 +223,6 @@ function Linha({ label, children }: { label: string; children: ReactNode }) {
       <span className="w-[42%] shrink-0 text-xs text-muted-foreground">{label}</span>
       <span className="min-w-0 break-words text-sm text-foreground">{children}</span>
     </div>
-  );
-}
-
-function Bloco({ titulo, children }: { titulo: string; children: ReactNode }) {
-  return (
-    <section className="mb-4 break-inside-avoid">
-      <h3 className="mb-0.5 text-[11px] font-semibold uppercase tracking-wider text-primary/80">
-        {titulo}
-      </h3>
-      <div>{children}</div>
-    </section>
   );
 }
 
@@ -277,11 +307,14 @@ function CartaoViatura({
           </span>
         </div>
         <div className="truncate text-xs text-muted-foreground">
-          {[v.ano, vazio(v.kms_atuais) ? null : `${v.kms_atuais} km`, v.combustivel]
+          {[v.ano, vazio(v.kms_atuais) ? null : `${v.kms_atuais} km`, descricaoCombustivel(v)]
             .filter((x) => !vazio(x))
             .join(' · ') || '—'}
         </div>
         <BadgeEstado v={v} />
+        {gestao === 'Venda' && ivaDedutivel(v) && (
+          <div className="mt-1 text-[10px] font-semibold text-emerald-400">IVA dedutível · Empresas e ENI</div>
+        )}
         {gestao === 'Venda' && simulacaoCreditoIncompleta(v) && (
           <div className="mt-1 text-[10px] font-semibold text-amber-300">⚠ Sem simulação de crédito</div>
         )}
@@ -372,9 +405,9 @@ function prazoValido(v: Carro, p: Prazo): boolean {
  * Pontos da oferta de Venda. Se a viatura ainda tem garantia da marca, mostra-a
  * no lugar da Garantia Standard Vianta; senão mantém a da Vianta.
  */
-function itensOfertaVenda(v: Carro): string[] {
+function itensOfertaVenda(v: Carro, base: string[]): string[] {
   const regra = regraMarca(v);
-  const itens = [...ITENS_OFERTA_VENDA];
+  const itens = [...base];
   if (!regra) return itens;
   const i = itens.findIndex((x) => x.startsWith('Garantia Standard Vianta'));
   if (prazoValido(v, regra.geral) && i >= 0) {
@@ -386,14 +419,78 @@ function itensOfertaVenda(v: Carro): string[] {
   return itens;
 }
 
-function PainelOferta({ titulo, itens }: { titulo: string; itens: string[] }) {
+/**
+ * Bloco da oferta. "Editar" altera o texto de base (um ponto por linha), que é
+ * partilhado: muda em todas as viaturas.
+ */
+function PainelOferta({
+  titulo,
+  itens,
+  chave,
+  base,
+}: {
+  titulo: string;
+  itens: string[];
+  chave: string;
+  base: string[];
+}) {
+  const guardar = useGuardarConfiguracao();
+  const [aEditar, setAEditar] = useState(false);
+  const [texto, setTexto] = useState('');
+  const [aGuardar, setAGuardar] = useState(false);
+
+  const abrir = () => {
+    setTexto(base.join('\n'));
+    setAEditar(true);
+  };
+  const gravar = async () => {
+    if (!linhas(texto).length) {
+      toast.error('Escreva pelo menos um ponto.');
+      return;
+    }
+    setAGuardar(true);
+    const ok = await guardar(chave, linhas(texto).join('\n'));
+    setAGuardar(false);
+    if (ok) {
+      toast.success('Oferta atualizada em todas as viaturas.');
+      setAEditar(false);
+    }
+  };
+
+  if (aEditar) {
+    return (
+      <div>
+        <h3 className="mb-1 text-xs text-muted-foreground">{titulo}</h3>
+        <p className="mb-2 text-xs text-muted-foreground">Um ponto por linha. A alteração aplica-se a todas as viaturas.</p>
+        <Textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={Math.max(6, linhas(texto).length + 1)} className="text-sm" />
+        <div className="mt-2 flex gap-2">
+          <Button size="sm" onClick={gravar} disabled={aGuardar}>
+            {aGuardar ? 'A guardar…' : 'Guardar'}
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setAEditar(false)} disabled={aGuardar}>
+            Cancelar
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="mt-3 rounded-lg border border-primary/30 bg-primary/5 p-3">
-      <div className="text-[11px] font-semibold uppercase tracking-wider text-primary/80">{titulo}</div>
-      <ul className="mt-2 grid gap-x-6 gap-y-1 text-xs text-foreground">
+    <div>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <h3 className="text-xs text-muted-foreground">{titulo}</h3>
+        <button
+          type="button"
+          onClick={abrir}
+          className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+        >
+          <Pencil className="h-3 w-3" /> Editar
+        </button>
+      </div>
+      <ul className="grid gap-y-1.5 text-sm text-foreground">
         {itens.map((i) => (
-          <li key={i} className="flex gap-1.5">
-            <span className="text-emerald-400">✓</span>
+          <li key={i} className="flex gap-2">
+            <span className="text-primary">✓</span>
             <span>{i}</span>
           </li>
         ))}
@@ -402,17 +499,14 @@ function PainelOferta({ titulo, itens }: { titulo: string; itens: string[] }) {
   );
 }
 
-function OfertaAluguer() {
-  return (
-    <PainelOferta
-      titulo="Oferta Aluguer TVDE"
-      itens={ITENS_OFERTA_ALUGUER}
-    />
-  );
+function OfertaAluguer({ ofertas }: { ofertas: Ofertas }) {
+  return <PainelOferta titulo="Oferta Aluguer TVDE" itens={ofertas.aluguer} chave="oferta_aluguer" base={ofertas.aluguer} />;
 }
 
-function OfertaVenda({ v }: { v: Carro }) {
-  return <PainelOferta titulo="Oferta Venda TVDE" itens={itensOfertaVenda(v)} />;
+function OfertaVenda({ v, ofertas }: { v: Carro; ofertas: Ofertas }) {
+  return (
+    <PainelOferta titulo="Oferta Venda TVDE" itens={itensOfertaVenda(v, ofertas.venda)} chave="oferta_venda" base={ofertas.venda} />
+  );
 }
 
 /** Linha só aparece se tiver valor — para o comercial não ler "—" em tudo. */
@@ -422,6 +516,7 @@ function Dado({ label, valor }: { label: string; valor: string | null }) {
 }
 
 function Ficha({ v, gestao }: { v: Carro; gestao: Gestao }) {
+  const ofertas = useOfertas();
   const fotos = fotosDe(v);
   const [foto, setFoto] = useState(0);
   const [aberta, setAberta] = useState(false);
@@ -458,7 +553,7 @@ function Ficha({ v, gestao }: { v: Carro; gestao: Gestao }) {
 
   const copiar = async () => {
     try {
-      await navigator.clipboard.writeText(resumoWhatsApp(v, gestao));
+      await navigator.clipboard.writeText(resumoWhatsApp(v, gestao, ofertas));
       toast.success('Resumo copiado');
     } catch {
       toast.error('Não foi possível copiar o resumo');
@@ -498,10 +593,42 @@ function Ficha({ v, gestao }: { v: Carro; gestao: Gestao }) {
     }
   };
 
+  const t = (x: unknown) => (vazio(x) ? null : String(x));
+  const subtitulo = [
+    t(v.ano),
+    vazio(v.kms_atuais) ? null : `${milhares(v.kms_atuais)} km`,
+    t(descricaoCombustivel(v)),
+    t(v.caixa),
+    t(v.cor),
+    t(v.matricula),
+  ].filter(Boolean).join(' · ');
+  const categorias = categoriasDe(v);
+  const fichaTecnica: [string, string | null][] = [
+    ['Matrícula', t(v.matricula)],
+    ['Ano', t(v.ano)],
+    ['Quilómetros', vazio(v.kms_atuais) ? null : `${milhares(v.kms_atuais)} km`],
+    ['Combustível', t(descricaoCombustivel(v))],
+    ['Caixa', t(v.caixa)],
+    ['Cor', t(v.cor)],
+    ['Potência', vazio(v.cavalos) ? null : `${v.cavalos} cv`],
+    ['Bagageira', vazio(v.volume_bagageira) ? null : `${v.volume_bagageira} L`],
+    ['Autonomia', vazio(v.autonomia_km) ? null : `${v.autonomia_km} km`],
+    ['Bateria', vazio(v.bateria_kwh) ? null : `${v.bateria_kwh} kWh`],
+    ['Estado da bateria', vazio(v.estado_bateria_pct) ? null : `${v.estado_bateria_pct}%`],
+    ['Fim elegibilidade TVDE', t(v.fim_elegibilidade_tvde)],
+    ['Garantia viatura', t(v.garantia_viatura)],
+    ['Garantia bateria', t(v.garantia_bateria)],
+  ];
+  const creditos = [
+    ['120 meses', v.credito_120_meses],
+    ['60 meses', v.credito_60_meses],
+    ['48 meses', v.credito_48_meses],
+  ] as const;
+
   return (
     <div className="min-w-0 rounded-xl border border-border bg-card p-4">
       <div className="flex flex-col gap-4 sm:flex-row">
-        {/* Foto pequena à esquerda */}
+        {/* Foto à esquerda */}
         <div className="w-full shrink-0 sm:w-56">
           <div
             className={cn(
@@ -568,42 +695,14 @@ function Ficha({ v, gestao }: { v: Carro; gestao: Gestao }) {
           </DialogContent>
         </Dialog>
 
-        {/* Identificação e valores à direita */}
+        {/* Identificação, estado e ações */}
         <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="font-display text-lg font-bold leading-tight text-foreground">
+              <h2 className="font-display text-xl font-bold leading-tight text-foreground">
                 <NomeViatura carro={v} fallback="Sem modelo" />
               </h2>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {[v.matricula, v.cor, v.caixa].filter((x) => !vazio(x)).join(' · ') || '—'}
-              </p>
-              <div className="mt-1.5">
-                {gestao === 'Venda' ? <EstadoComercial carro={v} /> : <BadgeEstado v={v} />}
-              </div>
-              {reservada && (
-                <div className="mt-2 rounded-md border border-yellow-500/30 bg-yellow-500/10 px-3 py-2 text-xs text-yellow-200">
-                  Acordo verbal — não apresentar nem enviar proposta desta viatura a outros clientes.
-                </div>
-              )}
-              <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-primary/80">
-                  Categorias TVDE
-                </span>
-                {vazio(v.categorias_tvde) ? (
-                  <span className="text-sm text-muted-foreground">—</span>
-                ) : (
-                  String(v.categorias_tvde)
-                    .split(/[,;/]/)
-                    .map((c) => c.trim())
-                    .filter(Boolean)
-                    .map((c) => (
-                      <span key={c} className="rounded bg-primary/15 px-2 py-0.5 text-xs font-medium text-primary">
-                        {c}
-                      </span>
-                    ))
-                )}
-              </div>
+              <p className="mt-1 text-sm text-muted-foreground">{subtitulo || '—'}</p>
             </div>
             <div className="flex shrink-0 flex-wrap justify-end gap-2">
               <Button variant="outline" size="sm" onClick={copiar} disabled={reservada}>
@@ -625,33 +724,53 @@ function Ficha({ v, gestao }: { v: Carro; gestao: Gestao }) {
               )}
             </div>
           </div>
-
-          <div className={cn('mt-3 grid gap-2', gestao === 'Aluguer' ? 'grid-cols-2' : 'grid-cols-1')}>
-            {(gestao === 'Aluguer'
-              ? [
-                  ['Aluguer / sem', eur(v.valor_aluguer_semanal)],
-                  ['Caução', eur(v.caucao)],
-                ]
-              : [['Preço venda', eur(v.preco_venda)]]
-            ).map(([label, valor]) => (
-              <div key={label} className="rounded-lg bg-muted/40 px-2.5 py-2">
-                <div className="text-[11px] text-muted-foreground">{label}</div>
-                <div className="font-display text-base font-bold text-foreground">{valor}</div>
-              </div>
-            ))}
+          <div className="mt-3">
+            {gestao === 'Venda' ? <EstadoComercial carro={v} /> : <BadgeEstado v={v} />}
           </div>
-          {gestao !== 'Aluguer' && (
-            simulacaoCreditoIncompleta(v) ? (
-              <div className="mt-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3">
+          {reservada && (
+            <div className="mt-2 rounded-md border border-yellow-500/30 bg-yellow-500/10 px-3 py-2 text-xs text-yellow-200">
+              Acordo verbal — não apresentar nem enviar proposta desta viatura a outros clientes.
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Faixa de preço */}
+      {gestao === 'Aluguer' ? (
+        <div className="mt-4 grid grid-cols-2 divide-x divide-border rounded-lg border border-border">
+          {[
+            ['Aluguer semanal', eur(v.valor_aluguer_semanal)],
+            ['Caução', eur(v.caucao)],
+          ].map(([label, valor]) => (
+            <div key={label} className="px-4 py-3">
+              <div className="text-xs text-muted-foreground">{label}</div>
+              <div className="font-display text-2xl font-bold text-foreground">{valor}</div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="mt-4 grid rounded-lg border border-border md:grid-cols-2">
+          <div className="px-4 py-3">
+            <div className="text-xs text-muted-foreground">Pronto pagamento</div>
+            <div className="whitespace-nowrap font-display text-3xl font-bold leading-tight text-foreground">
+              {eur(v.preco_venda)}
+              {ivaDedutivel(v) && <span className="ml-1.5 text-xs font-normal text-muted-foreground">c/ IVA</span>}
+            </div>
+            {ivaDedutivel(v) && <div className="text-sm text-muted-foreground">{eur(precoSemIva(v))} s/ IVA</div>}
+          </div>
+          <div className="border-t border-border px-4 py-3 md:border-l md:border-t-0">
+            <div className="text-xs text-muted-foreground">Crédito (prestação mensal)</div>
+            {simulacaoCreditoIncompleta(v) ? (
+              <div className="mt-1 rounded-md border border-amber-500/40 bg-amber-500/10 p-2.5">
                 <div className="text-xs font-semibold text-amber-300">⚠ Simulação de crédito em falta</div>
                 <p className="mt-1 text-xs text-amber-200/80">
                   Faça o pedido ao intermediário de crédito e introduza os três valores recebidos.
                 </p>
-                <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <div className="mt-2 grid grid-cols-3 gap-2">
                   {([
-                    ['credito_120_meses', '120 meses'],
-                    ['credito_60_meses', '60 meses'],
-                    ['credito_48_meses', '48 meses'],
+                    ['credito_120_meses', '120 m'],
+                    ['credito_60_meses', '60 m'],
+                    ['credito_48_meses', '48 m'],
                   ] as const).map(([campo, label]) => (
                     <label key={campo} className="text-[11px] text-muted-foreground">
                       {label} (€/mês)
@@ -667,7 +786,7 @@ function Ficha({ v, gestao }: { v: Carro; gestao: Gestao }) {
                 <Button
                   type="button"
                   size="sm"
-                  className="mt-3"
+                  className="mt-2"
                   disabled={aGuardarCredito || Object.values(credito).some(vazio)}
                   onClick={guardarCredito}
                 >
@@ -675,82 +794,61 @@ function Ficha({ v, gestao }: { v: Carro; gestao: Gestao }) {
                 </Button>
               </div>
             ) : (
-              <div className="mt-2 grid grid-cols-3 gap-2">
-                {[
-                  ['Crédito 120 m', eur(v.credito_120_meses, '/mês')],
-                  ['Crédito 60 m', eur(v.credito_60_meses, '/mês')],
-                  ['Crédito 48 m', eur(v.credito_48_meses, '/mês')],
-                ].map(([label, valor]) => (
-                  <div key={label} className="rounded-lg border border-border px-2.5 py-1.5">
-                    <div className="text-[11px] text-muted-foreground">{label}</div>
-                    <div className="text-sm font-semibold text-foreground">{valor}</div>
+              <div className="mt-0.5 space-y-0.5">
+                {creditos.map(([label, valor], i) => (
+                  <div key={label} className="flex items-baseline justify-between gap-3">
+                    <span className="whitespace-nowrap text-xs text-muted-foreground">{label}</span>
+                    <span className={cn('whitespace-nowrap font-display font-bold text-foreground', i === 0 ? 'text-3xl leading-tight' : 'text-base')}>
+                      {eur(valor)}
+                      <span className={cn('ml-0.5 font-normal text-muted-foreground', i === 0 ? 'text-sm' : 'text-xs')}>/mês</span>
+                    </span>
                   </div>
                 ))}
               </div>
-            )
+            )}
+          </div>
+          {ivaDedutivel(v) && (
+            <div className="flex items-center gap-2 border-t border-border px-4 py-2.5 text-sm text-foreground md:col-span-2">
+              <ReceiptText className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <span>{TEXTO_IVA_DEDUTIVEL}</span>
+            </div>
           )}
         </div>
-      </div>
+      )}
 
-      {/* Oferta + caução em largura total, por baixo da foto */}
-      <div className={cn('mt-4 grid items-start gap-3 [&>*]:mt-0', gestao !== 'Aluguer' && 'lg:grid-cols-2')}>
-        {gestao === 'Aluguer' ? (
-          <>
-            <OfertaAluguer />
-            <CaucaoPlanos v={v} />
-          </>
+      {/* Categorias TVDE */}
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <span className="mr-1 text-sm text-muted-foreground">Categorias TVDE</span>
+        {categorias.length ? (
+          categorias.map((c) => (
+            <span key={c} className="rounded-full border border-border px-3.5 py-1 text-sm font-medium text-foreground">
+              {c}
+            </span>
+          ))
         ) : (
-          <OfertaVenda v={v} />
+          <span className="text-sm text-muted-foreground">—</span>
         )}
       </div>
 
-      {/* Só os dados que existem, agrupados */}
-      {(() => {
-        const t = (x: unknown) => (vazio(x) ? null : String(x));
-        const blocos: { titulo: string; linhas: [string, string | null][] }[] = [
-          {
-            titulo: 'Viatura',
-            linhas: [
-              ['Matrícula', t(v.matricula)],
-              ['Ano', t(v.ano)],
-              ['KMs atuais', vazio(v.kms_atuais) ? null : `${v.kms_atuais} km`],
-              ['Combustível', t(v.combustivel)],
-              ['Caixa', t(v.caixa)],
-              ['Cor', t(v.cor)],
-              ['Cavalos', t(v.cavalos)],
-              ['Bagageira', vazio(v.volume_bagageira) ? null : `${v.volume_bagageira} L`],
-            ],
-          },
-          {
-            titulo: 'Elétrico',
-            linhas: [
-              ['Autonomia', vazio(v.autonomia_km) ? null : `${v.autonomia_km} km`],
-              ['Bateria', vazio(v.bateria_kwh) ? null : `${v.bateria_kwh} kWh`],
-              ['Estado da bateria', vazio(v.estado_bateria_pct) ? null : `${v.estado_bateria_pct}%`],
-            ],
-          },
-          {
-            titulo: 'TVDE e garantias',
-            linhas: [
-              ['Fim elegibilidade', t(v.fim_elegibilidade_tvde)],
-              ['Garantia viatura', t(v.garantia_viatura)],
-              ['Garantia bateria', t(v.garantia_bateria)],
-            ],
-          },
-        ];
-        const visiveis = blocos.filter((b) => b.linhas.some(([, x]) => x != null));
-        return (
-          <div className="mt-4 border-t border-border pt-4 md:columns-2 md:gap-8 xl:columns-3">
-            {visiveis.map((b) => (
-              <Bloco key={b.titulo} titulo={b.titulo}>
-                {b.linhas.map(([l, x]) => (
-                  <Dado key={l} label={l} valor={x} />
-                ))}
-              </Bloco>
-            ))}
-          </div>
-        );
-      })()}
+      {/* Oferta + ficha técnica */}
+      <div className="mt-5 grid items-start gap-6 border-t border-border pt-4 lg:grid-cols-2">
+        <div className="space-y-4">
+          {gestao === 'Aluguer' ? (
+            <>
+              <OfertaAluguer ofertas={ofertas} />
+              <CaucaoPlanos v={v} />
+            </>
+          ) : (
+            <OfertaVenda v={v} ofertas={ofertas} />
+          )}
+        </div>
+        <section>
+          <h3 className="mb-1 text-xs text-muted-foreground">Ficha técnica</h3>
+          {fichaTecnica.map(([l, x]) => (
+            <Dado key={l} label={l} valor={x} />
+          ))}
+        </section>
+      </div>
     </div>
   );
 }
