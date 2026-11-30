@@ -72,6 +72,7 @@ begin
   else
     -- Completa o contrato existente sem apagar o que já lá estava.
     update public.vendas v set
+      carro_id           = coalesce(v.carro_id, new.carro_id),
       ghl_opportunity_id = coalesce(v.ghl_opportunity_id, new.ghl_lead_id),
       data_saida         = coalesce(v.data_saida, public.vianta_to_date(new.data)),
       valor_total        = coalesce(v.valor_total, new.valor)
