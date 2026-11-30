@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronRight, Info, Plus, Trash2 } from 'lucide-react';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -86,13 +87,20 @@ export default function FinanceiroPL() {
     const vazio = totalDe(r.linhas[l.id]) === 0;
     return (
       <tr key={l.id} className="border-t border-border/60">
-        <td className="sticky left-0 z-10 bg-card px-3 py-2 align-top">
-          <div className="text-xs font-medium">
+        <td className="sticky left-0 z-10 bg-card px-3 py-2">
+          <div className="flex items-center gap-1 whitespace-nowrap text-xs font-medium">
             {l.nome}
-            {l.porLigar && vazio && <span className="ml-2 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-normal text-amber-500">fonte por ligar</span>}
-            {l.imputavel && criterios.linhas[l.id] && <span className="ml-2 rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-normal text-sky-500">% estimada</span>}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button type="button" aria-label={`Fonte: ${l.nome}`} className="text-muted-foreground hover:text-foreground">
+                  <Info className="h-3.5 w-3.5" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="right" className="max-w-xs text-xs">{l.fonte}</TooltipContent>
+            </Tooltip>
+            {l.porLigar && vazio && <span className="ml-2 whitespace-nowrap rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-normal text-amber-500">fonte por ligar</span>}
+            {l.imputavel && criterios.linhas[l.id] && <span className="ml-2 whitespace-nowrap rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-normal text-sky-500">% estimada</span>}
           </div>
-          <div className="max-w-[340px] text-[10px] leading-snug text-muted-foreground">{l.fonte}</div>
         </td>
         {celulas(r.linhas[l.id])}
       </tr>
@@ -135,7 +143,7 @@ export default function FinanceiroPL() {
                 <table className="w-full min-w-[900px] text-xs">
                   <thead className="bg-muted/40 text-muted-foreground">
                     <tr>
-                      <th className="sticky left-0 z-10 bg-muted px-3 py-2 text-left font-medium">Rendimentos e gastos · fonte de informação</th>
+                      <th className="sticky left-0 z-10 bg-muted px-3 py-2 text-left font-medium">Rendimentos e gastos</th>
                       {COLUNAS.map((c) => (
                         <Fragment key={c}>
                           <th className={cn('px-3 py-2 text-right font-semibold text-foreground', c === 'Total' && 'bg-muted/60')}>{c === 'Total' ? 'TOTAL' : c.toUpperCase()}</th>
