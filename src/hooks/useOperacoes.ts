@@ -11,6 +11,7 @@ import type {
   ArmazemItem,
   Carro,
   Cliente,
+  Contrato,
   Investidor,
   Motorista,
   Movimento,
@@ -43,6 +44,24 @@ export const useOcorrencias = () => useCentralList<Ocorrencia>('ocorrencias');
 export const useSinistros = () => useCentralList<Sinistro>('sinistros');
 export const useEstadosLog = () => useCentralList<EstadoLog>('estados_log');
 export const useFinanceiro = () => useCentralList<Movimento>('financeiro');
+export const useVendasContratos = () => useCentralList<Contrato>('vendas');
+
+/** Atualiza um campo de um contrato (tabela `vendas`) e reflete-o logo na cache. */
+export function useUpdateContratoField() {
+  const qc = useQueryClient();
+  return async (c: Contrato, field: keyof Contrato & string, value: unknown): Promise<boolean> => {
+    try {
+      await updateCentralField('vendas', c.id, field, value);
+      qc.setQueryData<Contrato[]>([KEY, 'vendas'], (old) =>
+        (old || []).map((x) => (x.id === c.id ? { ...x, [field]: value } : x)),
+      );
+      return true;
+    } catch (e) {
+      toast.error(`Erro ao guardar: ${errorMessage(e)}`);
+      return false;
+    }
+  };
+}
 
 /** Texto partilhado (tabela `configuracoes`), igual para todas as viaturas. */
 export type Configuracao = { id: number; chave: string; valor: string | null };

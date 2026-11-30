@@ -182,3 +182,23 @@ export interface DriveListing {
   files: DriveFile[];
   folder: DriveFolder | null;
 }
+
+/** Contrato (tabela `vendas`): compra, aluguer ou slot de um cliente. */
+export interface Contrato {
+  id: number;
+  tipo: 'compra' | 'aluguer' | 'slot';
+  carro_id: number | null;
+  motorista_id: number | null;
+  ghl_contact_id: string | null;
+  ghl_opportunity_id: string | null;
+  cliente_nome: string;
+  data_lead: string | null;
+  data_entrada: string;
+  data_saida: string | null;
+  valor_total: number | string | null;
+  valor_semanal: number | string | null;
+  fonte: string | null;
+  registado_por: string | null;
+  tipo_cliente: 'TVDE' | 'Investidor' | 'Particular' | null;
+  motivo_saida: string | null;
+}

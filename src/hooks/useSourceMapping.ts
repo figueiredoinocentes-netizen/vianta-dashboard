@@ -77,7 +77,8 @@ export function useSourceMapping() {
 // --- Helpers (pure functions) ---
 
 export function getCanal(fonteCRM: string, mappings: SourceMapping[]): string {
-  const m = mappings.find(m => m.fonteCRM === fonteCRM);
+  const f = (fonteCRM || '').trim();
+  const m = mappings.find(m => (m.fonteCRM || '').trim() === f);
   return m?.canalDashboard ?? fonteCRM;
 }
 

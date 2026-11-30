@@ -14,6 +14,10 @@
 [functions]
   directory = "netlify/functions"
 
+# Fechos do CRM (RAW_EVENTS "Fechado") → contratos na tabela vendas. De hora a hora.
+[functions."fechos-sync"]
+  schedule = "@hourly"
+
 # Aba PROVEITOS da DB Leads Log (vendas/margem por contrato para a agência): EM HOLD (2026-11-30).
 # Para ativar, descomentar (corre todos os dias às 05:00 UTC; a service account tem de ser Editor da sheet).
 # [functions."proveitos-sync"]

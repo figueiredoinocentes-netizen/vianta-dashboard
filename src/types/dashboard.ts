@@ -13,6 +13,8 @@ export interface Driver {
   motivoPerda: string | null;
   observacoes: string | null;
   criativo?: string | null;
+  /** TVDE, Investidor, Particular ou null (por classificar). */
+  tipoCliente?: string | null;
 }
 
 export interface Conversao {
@@ -161,6 +163,8 @@ export interface FilterState {
   period: PeriodFilter;
   offerTypes: OfferType[];
   source: string;
+  /** 'todos' | 'TVDE' | 'Investidor' | 'Particular' | 'por-classificar' */
+  clientType?: string;
   customDateFrom?: string;
   customDateTo?: string;
   selectedMonth?: string;

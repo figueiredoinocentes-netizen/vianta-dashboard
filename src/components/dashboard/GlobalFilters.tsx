@@ -197,6 +197,22 @@ const GlobalFilters = ({ filters, onFiltersChange, fontes = [] }: GlobalFiltersP
           ))}
         </SelectContent>
       </Select>
+
+      <Select
+        value={filters.clientType || 'todos'}
+        onValueChange={(val) => onFiltersChange({ ...filters, clientType: val })}
+      >
+        <SelectTrigger className="w-[180px] bg-secondary border-border text-sm">
+          <SelectValue placeholder="Tipo de cliente" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="todos">Todos os clientes</SelectItem>
+          <SelectItem value="TVDE">Motoristas TVDE</SelectItem>
+          <SelectItem value="Investidor">Investidores</SelectItem>
+          <SelectItem value="Particular">Particulares</SelectItem>
+          <SelectItem value="por-classificar">Por classificar</SelectItem>
+        </SelectContent>
+      </Select>
     </div>
   );
 };
