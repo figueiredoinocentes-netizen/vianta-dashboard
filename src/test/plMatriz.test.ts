@@ -87,3 +87,33 @@ describe('calcularMatriz', () => {
     expect(r.semPrecoCompra).toEqual([]);
   });
 });
+
+describe('comissão do investidor', () => {
+  const venda = (carro_id: number) =>
+    mov({ tipo: 'Venda', carro_id, valor: 12300, valor_sem_iva: 10000, centro_custo: 'Stand' });
+
+  it('viatura de investidor com %: comissão = % da margem da venda', () => {
+    const cs = [{ id: 1, tipo_gestao: 'Venda', preco_compra: '7000', investidor_id: 5, proprietario: 'Bernardo Leal', pct_investidor: 50 }] as unknown as Carro[];
+    const r = calcularMatriz([venda(1), mov({ carro_id: 1, valor: -1000, valor_sem_iva: -1000, data: '2026-09-01' })], cs, todos);
+    expect(r.linhas.comissoes_investidores.Stand).toBe(1000); // 50% de (10000 − 7000 − 1000)
+    expect(r.margem.Stand).toBe(1000);
+    expect(r.semPctInvestidor).toEqual([]);
+  });
+
+  it('viatura de investidor sem %: sem comissão e entra no aviso', () => {
+    const cs = [{ id: 1, tipo_gestao: 'Venda', preco_compra: '7000', proprietario: 'Bernardo Leal' }] as unknown as Carro[];
+    const r = calcularMatriz([venda(1)], cs, todos);
+    expect(r.linhas.comissoes_investidores.Stand).toBe(0);
+    expect(r.semPctInvestidor.map((s) => s.carroId)).toEqual([1]);
+  });
+
+  it('viatura da Vianta não tem comissão; sem proprietário entra no aviso', () => {
+    const cs = [
+      { id: 1, tipo_gestao: 'Venda', preco_compra: '7000', proprietario: 'VIANTA' },
+      { id: 2, tipo_gestao: 'Venda', preco_compra: '7000', proprietario: null },
+    ] as unknown as Carro[];
+    const r = calcularMatriz([venda(1), venda(2)], cs, todos);
+    expect(r.linhas.comissoes_investidores.Stand).toBe(0);
+    expect(r.semProprietario.map((s) => s.carroId)).toEqual([2]);
+  });
+});

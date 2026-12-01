@@ -34,7 +34,7 @@ export const LINHAS: LinhaDef[] = [
   { id: 'custo_vendas', nome: 'Custo das vendas', grupo: 'gastos', fonte: 'Valor de compra e custos da viatura (Gestão de Frota), das viaturas vendidas no período.' },
   { id: 'pessoal', nome: 'Pessoal', grupo: 'gastos', fonte: 'Recibos verdes / faturas e mapa de ordenados (natureza "Pessoal"), imputados por pessoa.', naturezas: ['Pessoal'] },
   { id: 'motoristas', nome: 'Motoristas', grupo: 'gastos', fonte: 'Pagamentos a motoristas (Gestão de Motoristas; para já manual).', naturezas: ['Pagamento a motoristas'], porLigar: true },
-  { id: 'comissoes_investidores', nome: 'Comissões a investidores', grupo: 'gastos', fonte: 'Recibos (Gestão de Motoristas; para já manual).', naturezas: ['Comissão a investidores'], porLigar: true },
+  { id: 'comissoes_investidores', nome: 'Comissões a investidores', grupo: 'gastos', fonte: 'Venda de viatura de investidor: % do investidor (ficha da viatura) sobre a margem da venda, calculada automaticamente. Pagamentos registados com a natureza "Comissão a investidores" também entram. A parte do investidor no aluguer ainda não está ligada.', naturezas: ['Comissão a investidores'], porLigar: true },
   { id: 'comissoes_plataformas', nome: 'Comissões a plataformas', grupo: 'gastos', fonte: 'Ficheiros da Uber e Bolt (dedução da comissão).', naturezas: ['Comissão de plataformas'], porLigar: true },
   { id: 'seguros', nome: 'Seguros', grupo: 'gastos', fonte: 'Prémios anuais/mensais, com % a imputar estimada.', naturezas: ['Seguro'], imputavel: true },
   { id: 'combustiveis', nome: 'Combustíveis', grupo: 'gastos', fonte: 'Ficheiro Prio (ou manual), com % a imputar estimada.', naturezas: ['Combustível / Energia'], imputavel: true },
@@ -130,6 +130,10 @@ export interface ResultadoPL {
   semPrecoCompra: { carroId: number; carro?: Carro; dataVenda: string }[];
   /** Faturas de venda de viaturas (Stand) no período que não ligam a nenhuma viatura do sistema: sem custo das vendas. */
   vendasSemViatura: Movimento[];
+  /** Viaturas de investidor vendidas no período sem % do investidor: comissão por calcular. */
+  semPctInvestidor: { carroId: number; carro?: Carro; dataVenda: string }[];
+  /** Viaturas vendidas no período sem proprietário nem investidor definido: não se sabe se há comissão. */
+  semProprietario: { carroId: number; carro?: Carro; dataVenda: string }[];
   /** Movimentos que compõem cada célula da matriz e as caixas de baixo. */
   detalhe: Detalhe;
   detalheEstrutura: Parcela[];
@@ -198,6 +202,7 @@ export function calcularMatriz(
   // ── Rendimentos ──
   const carrosVendidos = new Set<number>(); // vendidos no período
   const vendasSemViatura: Movimento[] = [];
+  const receitaCarro = new Map<number, number>(); // receita da venda (s/ IVA) no período, por viatura
   for (const m of movs) {
     if (!noPeriodo(m) || !eReceita(m)) continue;
     const cid = carroDaReceita(m);
@@ -214,12 +219,15 @@ export function calcularMatriz(
       continue;
     }
     somar(area === 'TVDE' ? 'plataformas' : area === 'Stand' ? 'garagem' : 'turismo', area, { mov: m, valor: sv(m) });
+    if (cid != null && area === 'Stand') receitaCarro.set(cid, (receitaCarro.get(cid) || 0) + sv(m));
   }
 
   // ── Custo das vendas (Stand): compra + custos da viatura até à data da venda ──
   const custoAteVenda = (m: Movimento) =>
     m.carro_id != null && dataVenda.has(m.carro_id) && (m.data || '').slice(0, 10) <= dataVenda.get(m.carro_id)!;
   const semPrecoCompra: ResultadoPL['semPrecoCompra'] = [];
+  const semPctInvestidor: ResultadoPL['semPctInvestidor'] = [];
+  const semProprietario: ResultadoPL['semProprietario'] = [];
   for (const cid of carrosVendidos) {
     const carro = carroPorId.get(cid);
     const doCarro = movs.filter((m) => m.carro_id === cid);
@@ -237,8 +245,32 @@ export function calcularMatriz(
     // Consignação nunca tem preço de compra: não é falta de dados.
     if (!(compra > 0) && carro?.aquisicao !== 'Consignação')
       semPrecoCompra.push({ carroId: cid, carro, dataVenda: dataVenda.get(cid) || '' });
-    for (const m of doCarro.filter((x) => eGasto(x) && custoAteVenda(x)))
-      somar('custo_vendas', 'Stand', { mov: m, valor: sv(m), nota: `Custo até à venda · ${mat}`, carro });
+    const custos = doCarro.filter((x) => eGasto(x) && custoAteVenda(x));
+    for (const m of custos) somar('custo_vendas', 'Stand', { mov: m, valor: sv(m), nota: `Custo até à venda · ${mat}`, carro });
+
+    // ── Comissão do investidor: % da ficha sobre a margem da venda (mesma regra da margem da viatura na BD) ──
+    const venda = { carroId: cid, carro, dataVenda: dataVenda.get(cid) || '' };
+    const proprietario = (carro?.proprietario || '').trim();
+    const deInvestidor = carro?.investidor_id != null || (proprietario !== '' && proprietario.toUpperCase() !== 'VIANTA');
+    if (!deInvestidor) {
+      if (!proprietario) semProprietario.push(venda);
+      continue;
+    }
+    const pct = carro?.pct_investidor == null || carro.pct_investidor === '' ? NaN : toNum(carro.pct_investidor);
+    if (!(pct >= 0 && pct <= 100)) {
+      semPctInvestidor.push(venda);
+      continue;
+    }
+    if (!(compra > 0)) continue; // sem preço de compra não há margem (já está no aviso)
+    const resultado = (receitaCarro.get(cid) || 0) - compra - custos.reduce((s, m) => s + sv(m), 0);
+    const comissao = Math.round(resultado * pct) / 100;
+    if (comissao)
+      somar('comissoes_investidores', 'Stand', {
+        mov: null,
+        valor: comissao,
+        nota: `${pct}% de ${resultado.toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} € de margem · ${mat}${proprietario ? ` · ${proprietario}` : ''}`,
+        carro,
+      });
   }
   const eViaturaEmStock = (m: Movimento) =>
     m.carro_id != null && !dataVenda.has(m.carro_id) && carroPorId.get(m.carro_id)?.tipo_gestao === 'Venda';
@@ -308,7 +340,7 @@ export function calcularMatriz(
   for (const a of AREAS) margem[a] = rendimentos[a] - gastos[a];
 
   return {
-    linhas, rendimentos, gastos, margem, estrutura, porClassificar, emStock, nVendas: carrosVendidos.size, semPrecoCompra, vendasSemViatura,
+    linhas, rendimentos, gastos, margem, estrutura, porClassificar, emStock, nVendas: carrosVendidos.size, semPrecoCompra, vendasSemViatura, semPctInvestidor, semProprietario,
     detalhe, detalheEstrutura, detalhePorClassificar, detalheEmStock,
   };
 }
