@@ -161,7 +161,18 @@ export function calcularMatriz(
   const pctNota = (p: number, total: number) => `${p}% de ${total.toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 
   const carroPorId = new Map(carros.map((c) => [c.id, c]));
-  const carroPorMatricula = new Map(carros.filter((c) => c.matricula).map((c) => [norm(c.matricula).replace(/\s/g, ''), c]));
+  // Há matrículas com vários registos (importações repetidas). Escolhe o que tem compra/venda registada,
+  // depois o de gestão Venda / estado Vendido, depois o que tem tipo de aquisição, e por fim o mais antigo.
+  const comCompraVenda = new Set(movs.filter((m) => m.carro_id != null && (m.tipo === 'Compra' || m.tipo === 'Venda')).map((m) => m.carro_id));
+  const peso = (c: Carro) =>
+    (comCompraVenda.has(c.id) ? 8 : 0) + (c.tipo_gestao === 'Venda' || c.estado === 'Vendido' ? 4 : 0) + (c.aquisicao ? 2 : 0);
+  const carroPorMatricula = new Map<string, Carro>();
+  for (const c of carros) {
+    if (!c.matricula) continue;
+    const k = norm(c.matricula).replace(/[^a-z0-9]/g, '');
+    const atual = carroPorMatricula.get(k);
+    if (!atual || peso(c) > peso(atual) || (peso(c) === peso(atual) && c.id < atual.id)) carroPorMatricula.set(k, c);
+  }
   const linhaDaNatureza = new Map<string, LinhaId>();
   for (const l of LINHAS) for (const n of l.naturezas || []) linhaDaNatureza.set(norm(n), l.id);
 
@@ -170,7 +181,7 @@ export function calcularMatriz(
     if (eVendaViatura(m)) return m.carro_id ?? null;
     if (!eReceitaSaft(m) || m.centro_custo !== 'Stand') return null;
     const mat = (m.descricao || '').toUpperCase().match(/\b([A-Z0-9]{2}-[A-Z0-9]{2}-[A-Z0-9]{2})\b/);
-    return (mat && carroPorMatricula.get(norm(mat[1]))?.id) ?? null;
+    return (mat && carroPorMatricula.get(norm(mat[1]).replace(/[^a-z0-9]/g, ''))?.id) ?? null;
   };
   const dataVenda = new Map<number, string>(); // carro → data da 1.ª venda
   const temFaturaSaft = new Set<number>();
