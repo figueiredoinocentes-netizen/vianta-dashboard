@@ -17,7 +17,7 @@ import { eur as eurDecimal } from '@/lib/operacoes/custos';
 
 /** P&L sem cêntimos: arredonda ao euro. */
 const eur = (n: number) => eurDecimal(Math.round(n) || 0);
-import type { Movimento } from '@/lib/operacoes/types';
+import type { Carro, Movimento } from '@/lib/operacoes/types';
 import {
   AREAS,
   calcularMatriz,
@@ -83,10 +83,25 @@ export default function FinanceiroPL() {
   const [selecao, setSelecao] = useState<SelecaoPL | null>(null);
   const [fatura, setFatura] = useState<Movimento | null>(null);
   const [viatura, setViatura] = useState<number | null>(null);
-  const nIncompletos = r.semPrecoCompra.length + r.vendasSemViatura.length;
+  // Viaturas vendidas com dados em falta, uma linha por viatura com todos os motivos.
+  const viaturasIncompletas = (() => {
+    const m = new Map<number, { carroId: number; carro?: Carro; dataVenda: string; motivos: string[] }>();
+    const juntar = (lista: { carroId: number; carro?: Carro; dataVenda: string }[], motivo: string) => {
+      for (const v of lista) {
+        const atual = m.get(v.carroId) || { ...v, motivos: [] };
+        atual.motivos.push(motivo);
+        m.set(v.carroId, atual);
+      }
+    };
+    juntar(r.semPrecoCompra, 'sem preço de compra');
+    juntar(r.semPctInvestidor, 'falta % do investidor');
+    juntar(r.semProprietario, 'proprietário por definir');
+    return [...m.values()];
+  })();
+  const nIncompletos = viaturasIncompletas.length + r.vendasSemViatura.length;
   /** Colunas cujo valor não é final (custo das vendas do Stand incompleto). */
   const incompleta = (c: Area | 'Total') => nIncompletos > 0 && (c === 'Stand' || c === 'Total');
-  const avisoIncompleto = `Incompleto: ${nIncompletos} venda(s) de viatura sem preço de compra`;
+  const avisoIncompleto = `Incompleto: ${nIncompletos} venda(s) de viatura com dados em falta`;
   const MarcaIncompleto = () => (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -149,7 +164,7 @@ export default function FinanceiroPL() {
             {l.imputavel && criterios.linhas[l.id] && <span className="ml-2 whitespace-nowrap rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-normal text-sky-500">% estimada</span>}
           </div>
         </td>
-        {celulas(r.linhas[l.id], l.nome, [l.id], false, l.id === 'custo_vendas')}
+        {celulas(r.linhas[l.id], l.nome, [l.id], false, l.id === 'custo_vendas' || (l.id === 'comissoes_investidores' && (r.semPctInvestidor.length + r.semProprietario.length) > 0))}
       </tr>
     );
   };
@@ -217,16 +232,22 @@ export default function FinanceiroPL() {
                   Dados incompletos: a margem do Stand (e o total) ainda não é final
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Viaturas vendidas no período ({periodo}) sem preço de compra nem fatura de compra, ou cuja venda não está ligada a nenhuma viatura do sistema.
-                  Sem isso o custo das vendas fica por baixo e a margem por cima. Viaturas em consignação não entram nesta verificação.
+                  Viaturas vendidas no período ({periodo}) com dados em falta. Sem preço de compra ou sem a viatura no sistema, o custo das vendas fica por baixo;
+                  sem a % do investidor (ou sem saber de quem é a viatura), a comissão do investidor fica por calcular. Em ambos os casos a margem fica por cima.
+                  Viaturas em consignação não entram na verificação do preço de compra.
                 </p>
                 <ul className="mt-2 space-y-1">
-                  {r.semPrecoCompra.map((s) => (
+                  {viaturasIncompletas.map((s) => (
                     <li key={s.carroId} className="flex flex-wrap items-center gap-2 text-xs">
                       <span className="font-medium">{s.carro ? nomeCarro(s.carro) : `Viatura ${s.carroId}`}</span>
                       {s.carro?.matricula && <span className="text-muted-foreground">{s.carro.matricula}</span>}
                       {s.dataVenda && <span className="text-muted-foreground">· vendida a {s.dataVenda.split('-').reverse().join('/')}</span>}
-                      {s.carro && !s.carro.aquisicao && <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">aquisição por definir</span>}
+                      {s.motivos.map((motivo) => (
+                        <span key={motivo} className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-600 dark:text-amber-400">{motivo}</span>
+                      ))}
+                      {s.carro && !s.carro.aquisicao && s.motivos.includes('sem preço de compra') && (
+                        <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">aquisição por definir</span>
+                      )}
                       {s.carro && (
                         <button type="button" className="text-primary underline-offset-2 hover:underline" onClick={() => setViatura(s.carroId)}>
                           Abrir ficha
@@ -238,7 +259,7 @@ export default function FinanceiroPL() {
                     <li key={`v${m.id}`} className="flex flex-wrap items-center gap-2 text-xs">
                       <span className="font-medium">{(m.descricao || '').replace(/^venda( viatura)?\s*/i, '').split(',')[0]}</span>
                       {m.data && <span className="text-muted-foreground">· vendida a {m.data.slice(0, 10).split('-').reverse().join('/')}</span>}
-                      <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">viatura não está no sistema</span>
+                      <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-600 dark:text-amber-400">viatura não está no sistema</span>
                       <button type="button" className="text-primary underline-offset-2 hover:underline" onClick={() => setFatura(m)}>
                         Ver fatura de venda
                       </button>
