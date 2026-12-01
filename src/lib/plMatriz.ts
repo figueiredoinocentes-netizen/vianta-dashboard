@@ -1,7 +1,7 @@
 // P&L — Matriz de margem bruta por área de negócio (TVDE / Turismo / Stand).
 // Estrutura da sheet "MATRIZ DE MARGEM POR ÁREA DE NEGÓCIO" (Dos Inocentes, Lda), 2026-11-30.
 // Tudo s/ IVA. Fonte: tabela `financeiro` (+ `carros` para o custo das vendas do Stand).
-import { precoCompraFatura, toNum } from '@/lib/operacoes/custos';
+import { eComissaoInvestidor, precoCompraFatura, resumoCarro, toNum } from '@/lib/operacoes/custos';
 import type { Carro, Movimento } from '@/lib/operacoes/types';
 
 export const AREAS = ['TVDE', 'Turismo', 'Stand'] as const;
@@ -202,7 +202,6 @@ export function calcularMatriz(
   // ── Rendimentos ──
   const carrosVendidos = new Set<number>(); // vendidos no período
   const vendasSemViatura: Movimento[] = [];
-  const receitaCarro = new Map<number, number>(); // receita da venda (s/ IVA) no período, por viatura
   for (const m of movs) {
     if (!noPeriodo(m) || !eReceita(m)) continue;
     const cid = carroDaReceita(m);
@@ -219,11 +218,12 @@ export function calcularMatriz(
       continue;
     }
     somar(area === 'TVDE' ? 'plataformas' : area === 'Stand' ? 'garagem' : 'turismo', area, { mov: m, valor: sv(m) });
-    if (cid != null && area === 'Stand') receitaCarro.set(cid, (receitaCarro.get(cid) || 0) + sv(m));
   }
 
   // ── Custo das vendas (Stand): compra + custos da viatura até à data da venda ──
+  // A comissão do investidor registada não é custo da viatura: vai para a linha "Comissões a investidores".
   const custoAteVenda = (m: Movimento) =>
+    !eComissaoInvestidor(m) &&
     m.carro_id != null && dataVenda.has(m.carro_id) && (m.data || '').slice(0, 10) <= dataVenda.get(m.carro_id)!;
   const semPrecoCompra: ResultadoPL['semPrecoCompra'] = [];
   const semPctInvestidor: ResultadoPL['semPctInvestidor'] = [];
@@ -262,13 +262,15 @@ export function calcularMatriz(
       continue;
     }
     if (!(compra > 0)) continue; // sem preço de compra não há margem (já está no aviso)
-    const resultado = (receitaCarro.get(cid) || 0) - compra - custos.reduce((s, m) => s + sv(m), 0);
-    const comissao = Math.round(resultado * pct) / 100;
-    if (comissao)
+    // Comissão já registada no Financeiro: entra pela linha da natureza (nos restantes gastos). Senão, estimativa
+    // com a mesma conta da ficha da viatura (o valor que a função comissoes-investidores-sync vai registar).
+    if (doCarro.some(eComissaoInvestidor) || !carro) continue;
+    const resumo = resumoCarro(carro, doCarro);
+    if (resumo.comissaoInvestidor)
       somar('comissoes_investidores', 'Stand', {
         mov: null,
-        valor: comissao,
-        nota: `${pct}% de ${resultado.toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} € de margem · ${mat}${proprietario ? ` · ${proprietario}` : ''}`,
+        valor: resumo.comissaoInvestidor,
+        nota: `Estimativa (ainda não registada): ${pct}% de ${resumo.margemBruta.toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} € de margem · ${mat}${proprietario ? ` · ${proprietario}` : ''}`,
         carro,
       });
   }
