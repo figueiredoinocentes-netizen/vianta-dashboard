@@ -1,6 +1,8 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, ChevronDown, ChevronRight, Info, Plus, Trash2 } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Checkbox } from '@/components/ui/checkbox';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -54,7 +56,8 @@ export default function FinanceiroPL() {
     [movs],
   );
   const [ano, setAno] = useState('');
-  const [mes, setMes] = useState('');
+  /** Meses escolhidos (YYYY-MM); vazio = ano completo. */
+  const [mesesSel, setMesesSel] = useState<string[]>([]);
   const anoAtivo = ano || anos[0] || String(new Date().getFullYear());
   const meses = Array.from({ length: 12 }, (_, i) => `${anoAtivo}-${String(i + 1).padStart(2, '0')}`).filter((ym) =>
     movs.some((m) => mesDe(m.data) === ym),
@@ -68,10 +71,10 @@ export default function FinanceiroPL() {
   const r = useMemo(() => {
     const noPeriodo = (m: Movimento) => {
       const d = dataDe(m);
-      return d.startsWith(anoAtivo) && (!mes || d.slice(0, 7) === mes);
+      return d.startsWith(anoAtivo) && (!mesesSel.length || mesesSel.includes(d.slice(0, 7)));
     };
     return calcularMatriz(movs, carros, noPeriodo, criterios);
-  }, [movs, carros, criterios, anoAtivo, mes]);
+  }, [movs, carros, criterios, anoAtivo, mesesSel]);
 
   const comTotal = (v: Valores) => ({ ...v, Total: totalDe(v) });
   const rend = comTotal(r.rendimentos);
@@ -92,7 +95,9 @@ export default function FinanceiroPL() {
       <TooltipContent className="text-xs">{avisoIncompleto}</TooltipContent>
     </Tooltip>
   );
-  const periodo = mes ? rotuloMes(mes) : `Ano ${anoAtivo}`;
+  const periodo = !mesesSel.length
+    ? `Ano ${anoAtivo}`
+    : [...mesesSel].sort().map((m) => rotuloMes(m).replace(` ${anoAtivo}`, '')).join(', ') + ` ${anoAtivo}`;
   /** Movimentos de umas linhas numa coluna (área ou Total); `negativas` entram com sinal menos (margem). */
   const parcelasDe = (ids: LinhaId[], c: Area | 'Total', negativas: LinhaId[] = []): Parcela[] =>
     [...ids, ...negativas].flatMap((id) =>
@@ -166,13 +171,38 @@ export default function FinanceiroPL() {
             <p className="text-sm text-muted-foreground">Rendimentos e gastos por área, sem IVA, com a fonte e o critério de imputação de cada linha</p>
           </div>
           <div className="flex gap-2">
-            <select className="h-10 rounded-md border border-input bg-background px-3 text-sm" aria-label="Ano" value={anoAtivo} onChange={(e) => { setAno(e.target.value); setMes(''); }}>
+            <select className="h-10 rounded-md border border-input bg-background px-3 text-sm" aria-label="Ano" value={anoAtivo} onChange={(e) => { setAno(e.target.value); setMesesSel([]); }}>
               {anos.map((y) => <option key={y} value={y}>{y}</option>)}
             </select>
-            <select className="h-10 rounded-md border border-input bg-background px-3 text-sm" aria-label="Mês" value={mes} onChange={(e) => setMes(e.target.value)}>
-              <option value="">Ano completo</option>
-              {meses.map((m) => <option key={m} value={m}>{rotuloMes(m)}</option>)}
-            </select>
+            <Popover>
+              <PopoverTrigger asChild>
+                <button type="button" aria-label="Meses" className="flex h-10 min-w-[170px] max-w-[320px] items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-sm">
+                  <span className="truncate">
+                    {!mesesSel.length ? 'Ano completo' : mesesSel.length === 1 ? rotuloMes(mesesSel[0]) : `${mesesSel.length} meses`}
+                  </span>
+                  <ChevronDown className="h-4 w-4 shrink-0 opacity-60" />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent align="start" className="w-60 p-2">
+                <button
+                  type="button"
+                  className={cn('w-full rounded px-2 py-1.5 text-left text-sm hover:bg-muted', !mesesSel.length && 'font-semibold')}
+                  onClick={() => setMesesSel([])}
+                >
+                  Ano completo
+                </button>
+                <div className="my-1 border-t border-border" />
+                {meses.map((m) => (
+                  <label key={m} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-muted">
+                    <Checkbox
+                      checked={mesesSel.includes(m)}
+                      onCheckedChange={(v) => setMesesSel((sel) => (v ? [...sel, m].sort() : sel.filter((x) => x !== m)))}
+                    />
+                    {rotuloMes(m)}
+                  </label>
+                ))}
+              </PopoverContent>
+            </Popover>
           </div>
         </div>
 
