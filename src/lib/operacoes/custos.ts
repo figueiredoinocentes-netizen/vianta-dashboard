@@ -66,6 +66,11 @@ export function divisaoMargem(margem: number, pct: number) {
   return { investidor, vianta: Math.round((margem - investidor) * 100) / 100 };
 }
 
+/** Natureza do movimento da comissão do investidor (criado pela função `comissoes-investidores-sync`). */
+export const NATUREZA_COMISSAO_INVESTIDOR = 'Comissão a investidores';
+/** Movimento de comissão do investidor: não é custo da viatura, é a parte do investidor na margem. */
+export const eComissaoInvestidor = (m: Movimento) => (m.categoria || '') === NATUREZA_COMISSAO_INVESTIDOR;
+
 /** A viatura é de um investidor (não da Vianta). */
 export const temInvestidor = (carro: Carro) =>
   carro.investidor_id != null || (!!carro.proprietario && carro.proprietario !== 'VIANTA');
@@ -84,8 +89,9 @@ export function pctInvestidor(carro: Carro): number | null {
  */
 export function resumoCarro(carro: Carro, movs: Movimento[]) {
   // A fatura de compra (tipo 'Compra') é o preço de compra: não conta como custo.
+  // A comissão do investidor registada no Financeiro também não: é a parte dele na margem.
   const custos = -movs
-    .filter((m) => toNum(m.valor) < 0 && m.tipo !== 'Compra')
+    .filter((m) => toNum(m.valor) < 0 && m.tipo !== 'Compra' && !eComissaoInvestidor(m))
     .reduce((a, m) => a + semIva(m), 0);
   const receitas = movs.filter((m) => toNum(m.valor) > 0).reduce((a, m) => a + semIva(m), 0);
   const compra = precoCompra(carro, movs);
@@ -102,9 +108,17 @@ export function resumoCarro(carro: Carro, movs: Movimento[]) {
   const pct = investidor ? pctInvestidor(carro) : null;
   // Viatura de venda sem preço de compra (sem fatura e sem preco_compra): não há margem.
   const faltaCompra = carro.tipo_gestao === 'Venda' && !(compra > 0);
-  const faltaPct = investidor && pct == null;
-  const comissao = pct != null ? divisaoMargem(margemBruta, pct).investidor : 0;
-  const margem = pct != null ? divisaoMargem(margemBruta, pct).vianta : margemBruta;
+  // Com a comissão já registada no Financeiro vale o valor registado (corrigido no pagamento); senão a % da ficha.
+  const registadas = movs.filter(eComissaoInvestidor);
+  const comissaoRegistada = registadas.length ? -registadas.reduce((a, m) => a + semIva(m), 0) : null;
+  const faltaPct = investidor && pct == null && !registadas.length;
+  const comissao = comissaoRegistada ?? (pct != null ? divisaoMargem(margemBruta, pct).investidor : 0);
+  const margem =
+    comissaoRegistada != null
+      ? Math.round((margemBruta - comissaoRegistada) * 100) / 100
+      : pct != null
+        ? divisaoMargem(margemBruta, pct).vianta
+        : margemBruta;
   return {
     margemBruta,
     investidor,

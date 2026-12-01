@@ -117,3 +117,18 @@ describe('comissão do investidor', () => {
     expect(r.semProprietario.map((s) => s.carroId)).toEqual([2]);
   });
 });
+
+describe('comissão do investidor registada no Financeiro', () => {
+  it('usa o movimento registado (não calcula outra vez) e não o conta como custo da viatura', () => {
+    const cs = [{ id: 1, tipo_gestao: 'Venda', preco_compra: '7000', investidor_id: 5, proprietario: 'Bernardo Leal', pct_investidor: 50 }] as unknown as Carro[];
+    const r = calcularMatriz(
+      [
+        mov({ tipo: 'Venda', carro_id: 1, valor: 12300, valor_sem_iva: 10000, centro_custo: 'Stand' }),
+        mov({ carro_id: 1, valor: -900, valor_sem_iva: -900, categoria: 'Comissão a investidores', centro_custo: 'Stand' }),
+      ],
+      cs, todos,
+    );
+    expect(r.linhas.comissoes_investidores.Stand).toBe(900);
+    expect(r.linhas.custo_vendas.Stand).toBe(7000);
+  });
+});
