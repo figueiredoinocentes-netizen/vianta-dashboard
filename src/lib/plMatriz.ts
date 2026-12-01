@@ -126,8 +126,8 @@ export interface ResultadoPL {
   emStock: number;
   /** Viaturas vendidas no período (custo das vendas). */
   nVendas: number;
-  /** Dessas, quantas não têm preço de compra (custo das vendas incompleto). */
-  semPrecoCompra: number;
+  /** Viaturas vendidas no período sem preço de compra (Vianta ou investidor; consignação não conta): custo das vendas incompleto. */
+  semPrecoCompra: { carroId: number; carro?: Carro; dataVenda: string }[];
   /** Movimentos que compõem cada célula da matriz e as caixas de baixo. */
   detalhe: Detalhe;
   detalheEstrutura: Parcela[];
@@ -203,7 +203,7 @@ export function calcularMatriz(
   // ── Custo das vendas (Stand): compra + custos da viatura até à data da venda ──
   const custoAteVenda = (m: Movimento) =>
     m.carro_id != null && dataVenda.has(m.carro_id) && (m.data || '').slice(0, 10) <= dataVenda.get(m.carro_id)!;
-  let semPrecoCompra = 0;
+  const semPrecoCompra: ResultadoPL['semPrecoCompra'] = [];
   for (const cid of carrosVendidos) {
     const carro = carroPorId.get(cid);
     const doCarro = movs.filter((m) => m.carro_id === cid);
@@ -218,7 +218,9 @@ export function calcularMatriz(
       compra = toNum(carro.preco_compra);
       somar('custo_vendas', 'Stand', { mov: null, valor: compra, nota: `Preço de compra da ficha · ${mat}`, carro });
     }
-    if (!(compra > 0)) semPrecoCompra++;
+    // Consignação nunca tem preço de compra: não é falta de dados.
+    if (!(compra > 0) && carro?.aquisicao !== 'Consignação')
+      semPrecoCompra.push({ carroId: cid, carro, dataVenda: dataVenda.get(cid) || '' });
     for (const m of doCarro.filter((x) => eGasto(x) && custoAteVenda(x)))
       somar('custo_vendas', 'Stand', { mov: m, valor: sv(m), nota: `Custo até à venda · ${mat}`, carro });
   }

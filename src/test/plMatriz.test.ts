@@ -84,6 +84,6 @@ describe('calcularMatriz', () => {
     expect(r.linhas.garagem.Stand).toBe(8000);
     expect(r.linhas.custo_vendas.Stand).toBe(5300);
     expect(r.linhas.manutencao.TVDE).toBe(50);
-    expect(r.semPrecoCompra).toBe(0);
+    expect(r.semPrecoCompra).toEqual([]);
   });
 });

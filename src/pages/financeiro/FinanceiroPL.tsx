@@ -7,6 +7,8 @@ import { Input } from '@/components/ui/input';
 import { ErrorBox } from '@/components/operacoes/shared';
 import { useCarros, useConfiguracoes, useFinanceiro, useGuardarConfiguracao } from '@/hooks/useOperacoes';
 import { FaturaDialog } from '@/components/financeiro/FaturaDialog';
+import { VehicleDetailDialog } from '@/components/operacoes/VehicleDetailDialog';
+import { nomeCarro } from '@/lib/operacoes/identidadeViatura';
 import { MovimentosPLDialog, type SelecaoPL } from '@/components/financeiro/MovimentosPLDialog';
 import { mesDe, naturezasSugeridas, nomeMes } from '@/lib/financeiro';
 import { eur as eurDecimal } from '@/lib/operacoes/custos';
@@ -77,6 +79,19 @@ export default function FinanceiroPL() {
   const naturezas = useMemo(() => naturezasSugeridas(movs), [movs]);
   const [selecao, setSelecao] = useState<SelecaoPL | null>(null);
   const [fatura, setFatura] = useState<Movimento | null>(null);
+  const [viatura, setViatura] = useState<number | null>(null);
+  const nIncompletos = r.semPrecoCompra.length;
+  /** Colunas cujo valor não é final (custo das vendas do Stand incompleto). */
+  const incompleta = (c: Area | 'Total') => nIncompletos > 0 && (c === 'Stand' || c === 'Total');
+  const avisoIncompleto = `Incompleto: ${nIncompletos} viatura(s) vendida(s) sem preço de compra`;
+  const MarcaIncompleto = () => (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <AlertTriangle className="mr-1 inline h-3.5 w-3.5 text-amber-500" aria-label={avisoIncompleto} />
+      </TooltipTrigger>
+      <TooltipContent className="text-xs">{avisoIncompleto}</TooltipContent>
+    </Tooltip>
+  );
   const periodo = mes ? rotuloMes(mes) : `Ano ${anoAtivo}`;
   /** Movimentos de umas linhas numa coluna (área ou Total); `negativas` entram com sinal menos (margem). */
   const parcelasDe = (ids: LinhaId[], c: Area | 'Total', negativas: LinhaId[] = []): Parcela[] =>
@@ -91,11 +106,12 @@ export default function FinanceiroPL() {
 
   if (isError) return <DashboardLayout><ErrorBox text="Erro ao carregar os movimentos financeiros." /></DashboardLayout>;
 
-  const celulas = (v: Valores, titulo: string, ids: LinhaId[], negrito = false) => {
+  const celulas = (v: Valores, titulo: string, ids: LinhaId[], negrito = false, marcar = false) => {
     const t = comTotal(v);
     return COLUNAS.map((c) => (
       <Fragment key={c}>
-        <td className={cn('px-3 py-2 text-right tabular-nums', negrito && 'font-semibold', c === 'Total' && 'bg-muted/30')}>
+        <td className={cn('px-3 py-2 text-right tabular-nums', negrito && 'font-semibold', c === 'Total' && 'bg-muted/30', marcar && incompleta(c) && 'text-amber-500')}>
+          {marcar && incompleta(c) && <MarcaIncompleto />}
           {t[c] ? (
             <button type="button" className="tabular-nums underline-offset-2 hover:text-primary hover:underline" onClick={() => abrir(titulo, ids, c)}>
               {eur(t[c])}
@@ -128,7 +144,7 @@ export default function FinanceiroPL() {
             {l.imputavel && criterios.linhas[l.id] && <span className="ml-2 whitespace-nowrap rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-normal text-sky-500">% estimada</span>}
           </div>
         </td>
-        {celulas(r.linhas[l.id], l.nome, [l.id])}
+        {celulas(r.linhas[l.id], l.nome, [l.id], false, l.id === 'custo_vendas')}
       </tr>
     );
   };
@@ -136,7 +152,7 @@ export default function FinanceiroPL() {
   const cabecalhoGrupo = (nome: string, grupo: LinhaDef['grupo'], v: Valores, tom: string) => (
     <tr className="border-t-2 border-border bg-muted/40">
       <td className={cn('sticky left-0 z-10 bg-muted px-3 py-2 text-xs font-bold uppercase tracking-wide', tom)}>{nome}</td>
-      {celulas(v, nome, idsGrupo(grupo), true)}
+      {celulas(v, nome, idsGrupo(grupo), true, grupo === 'gastos')}
     </tr>
   );
 
@@ -164,6 +180,34 @@ export default function FinanceiroPL() {
           <div className="h-64 animate-pulse rounded-xl bg-muted" />
         ) : (
           <>
+            {nIncompletos > 0 && (
+              <section className="rounded-xl border border-amber-500/50 bg-amber-500/10 p-4">
+                <div className="flex items-center gap-2 text-sm font-semibold text-amber-600 dark:text-amber-400">
+                  <AlertTriangle className="h-4 w-4" />
+                  Dados incompletos: a margem do Stand (e o total) ainda não é final
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Viaturas vendidas no período ({periodo}) sem preço de compra nem fatura de compra.
+                  Sem isso o custo das vendas fica por baixo e a margem por cima. Viaturas em consignação não entram nesta verificação.
+                </p>
+                <ul className="mt-2 space-y-1">
+                  {r.semPrecoCompra.map((s) => (
+                    <li key={s.carroId} className="flex flex-wrap items-center gap-2 text-xs">
+                      <span className="font-medium">{s.carro ? nomeCarro(s.carro) : `Viatura ${s.carroId}`}</span>
+                      {s.carro?.matricula && <span className="text-muted-foreground">{s.carro.matricula}</span>}
+                      {s.dataVenda && <span className="text-muted-foreground">· vendida a {s.dataVenda.split('-').reverse().join('/')}</span>}
+                      {s.carro && !s.carro.aquisicao && <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">aquisição por definir</span>}
+                      {s.carro && (
+                        <button type="button" className="text-primary underline-offset-2 hover:underline" onClick={() => setViatura(s.carroId)}>
+                          Abrir ficha
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
             <section className="overflow-hidden rounded-xl border border-border bg-card">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[900px] text-xs">
@@ -189,7 +233,8 @@ export default function FinanceiroPL() {
                         const v = comTotal(r.margem)[c];
                         return (
                           <Fragment key={c}>
-                            <td className={cn('px-3 py-3 text-right text-sm font-bold tabular-nums', v >= 0 ? 'text-emerald-600' : 'text-rose-600')}>
+                            <td className={cn('px-3 py-3 text-right text-sm font-bold tabular-nums', incompleta(c) ? 'text-amber-500' : v >= 0 ? 'text-emerald-600' : 'text-rose-600')}>
+                              {incompleta(c) && <MarcaIncompleto />}
                               <button type="button" className="tabular-nums underline-offset-2 hover:underline" onClick={() => abrir('Margem bruta', idsGrupo('rendimentos'), c, idsGrupo('gastos'))}>
                                 {eur(v)}
                               </button>
@@ -205,7 +250,6 @@ export default function FinanceiroPL() {
               <p className="border-t border-border px-4 py-2 text-[11px] text-muted-foreground">
                 % = peso da linha nos rendimentos da área. Custo das vendas: compra e custos até à venda das {r.nVendas} viatura(s) vendida(s) no período
                 (vendas registadas e faturas de venda com matrícula de uma viatura do sistema).
-                {r.semPrecoCompra > 0 && <span className="text-amber-500"> {r.semPrecoCompra} sem preço de compra: custo das vendas incompleto.</span>}
               </p>
             </section>
 
@@ -232,6 +276,7 @@ export default function FinanceiroPL() {
           </>
         )}
         <MovimentosPLDialog selecao={selecao} onClose={() => setSelecao(null)} onAbrir={(p) => setFatura(p.mov)} />
+        <VehicleDetailDialog carro={viatura != null ? { id: viatura, tab: 'carac' } : null} onClose={() => setViatura(null)} />
         <FaturaDialog open={!!fatura} mov={fatura} carros={carros} naturezas={naturezas} onOpenChange={(o) => { if (!o) setFatura(null); }} />
       </div>
     </DashboardLayout>
