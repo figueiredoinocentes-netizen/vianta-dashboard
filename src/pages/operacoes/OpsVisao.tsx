@@ -1,5 +1,5 @@
 import { Skeleton } from '@/components/ui/skeleton';
-import { getStats, parseEuros } from '@/lib/operacoes/constants';
+import { getStats, matchesSearch, parseEuros } from '@/lib/operacoes/constants';
 import { useCarros } from '@/hooks/useOperacoes';
 import { useOps } from '@/components/operacoes/OpsContext';
 import { ErrorBox, OpsHeader } from '@/components/operacoes/shared';
@@ -10,7 +10,7 @@ import { STATUSES } from '@/lib/operacoes/constants';
 import { eur } from '@/lib/operacoes/custos';
 
 export default function OpsVisao() {
-  const { openNovaViatura } = useOps();
+  const { openNovaViatura, search } = useOps();
   const { data: carros = [], isLoading, isError } = useCarros();
   const s = getStats(carros);
   const alugados = carros.filter((v) => v.estado === 'Alugado' && v.tipo_gestao !== 'Slot');
@@ -34,7 +34,6 @@ export default function OpsVisao() {
         count={s.total}
         newLabel="Nova Viatura"
         onNew={openNovaViatura}
-        showSearch={false}
       />
       {isError ? (
         <ErrorBox text="Erro ao carregar a frota." />
@@ -42,6 +41,18 @@ export default function OpsVisao() {
         <Skeleton className="h-40 rounded-xl" />
       ) : (
         <div className="space-y-5">
+          {search.trim() && (
+            <section className="rounded-xl border border-border bg-card p-4">
+              <h2 className="mb-2 text-sm font-semibold">
+                Resultados ({carros.filter((v) => matchesSearch(search, v)).length})
+              </h2>
+              <CarList
+                items={carros.filter((v) => matchesSearch(search, v)).map((carro) => ({ carro }))}
+                onPick={() => undefined}
+                empty="Nenhuma viatura encontrada."
+              />
+            </section>
+          )}
           <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
             <MetricCard
               icon="🚗"

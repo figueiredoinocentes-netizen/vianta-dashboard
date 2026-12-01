@@ -145,10 +145,15 @@ export function normalizeText(s: string | null | undefined): string {
 // Barra de pesquisa global (matrícula, modelo, motorista, investidor, armazém…).
 export function matchesSearch(q: string, item: object): boolean {
   if (!q) return true;
-  const needle = q.toLowerCase();
+  const needle = q.toLowerCase().trim();
+  const soAlfanum = (t: string) => t.replace(/[^a-z0-9]/g, '');
+  const needleMatricula = soAlfanum(needle);
   const rec = item as Record<string, unknown>;
+  // Matrícula com ou sem hífenes/espaços (ex.: "cb61ql" encontra "CB-61-QL").
+  if (needleMatricula.length >= 3 && rec.matricula && soAlfanum(String(rec.matricula).toLowerCase()).includes(needleMatricula)) return true;
   const fields = [
     rec.matricula,
+    [rec.marca, rec.marca_modelo, rec.versao].filter(Boolean).join(' '),
     rec.marca_modelo,
     rec.proprietario,
     rec.motorista_atual,
