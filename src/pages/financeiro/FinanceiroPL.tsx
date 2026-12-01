@@ -83,10 +83,10 @@ export default function FinanceiroPL() {
   const [selecao, setSelecao] = useState<SelecaoPL | null>(null);
   const [fatura, setFatura] = useState<Movimento | null>(null);
   const [viatura, setViatura] = useState<number | null>(null);
-  const nIncompletos = r.semPrecoCompra.length;
+  const nIncompletos = r.semPrecoCompra.length + r.vendasSemViatura.length;
   /** Colunas cujo valor não é final (custo das vendas do Stand incompleto). */
   const incompleta = (c: Area | 'Total') => nIncompletos > 0 && (c === 'Stand' || c === 'Total');
-  const avisoIncompleto = `Incompleto: ${nIncompletos} viatura(s) vendida(s) sem preço de compra`;
+  const avisoIncompleto = `Incompleto: ${nIncompletos} venda(s) de viatura sem preço de compra`;
   const MarcaIncompleto = () => (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -217,7 +217,7 @@ export default function FinanceiroPL() {
                   Dados incompletos: a margem do Stand (e o total) ainda não é final
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Viaturas vendidas no período ({periodo}) sem preço de compra nem fatura de compra.
+                  Viaturas vendidas no período ({periodo}) sem preço de compra nem fatura de compra, ou cuja venda não está ligada a nenhuma viatura do sistema.
                   Sem isso o custo das vendas fica por baixo e a margem por cima. Viaturas em consignação não entram nesta verificação.
                 </p>
                 <ul className="mt-2 space-y-1">
@@ -232,6 +232,16 @@ export default function FinanceiroPL() {
                           Abrir ficha
                         </button>
                       )}
+                    </li>
+                  ))}
+                  {r.vendasSemViatura.map((m) => (
+                    <li key={`v${m.id}`} className="flex flex-wrap items-center gap-2 text-xs">
+                      <span className="font-medium">{(m.descricao || '').replace(/^venda( viatura)?\s*/i, '').split(',')[0]}</span>
+                      {m.data && <span className="text-muted-foreground">· vendida a {m.data.slice(0, 10).split('-').reverse().join('/')}</span>}
+                      <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">viatura não está no sistema</span>
+                      <button type="button" className="text-primary underline-offset-2 hover:underline" onClick={() => setFatura(m)}>
+                        Ver fatura de venda
+                      </button>
                     </li>
                   ))}
                 </ul>

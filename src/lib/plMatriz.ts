@@ -128,6 +128,8 @@ export interface ResultadoPL {
   nVendas: number;
   /** Viaturas vendidas no período sem preço de compra (Vianta ou investidor; consignação não conta): custo das vendas incompleto. */
   semPrecoCompra: { carroId: number; carro?: Carro; dataVenda: string }[];
+  /** Faturas de venda de viaturas (Stand) no período que não ligam a nenhuma viatura do sistema: sem custo das vendas. */
+  vendasSemViatura: Movimento[];
   /** Movimentos que compõem cada célula da matriz e as caixas de baixo. */
   detalhe: Detalhe;
   detalheEstrutura: Parcela[];
@@ -195,10 +197,13 @@ export function calcularMatriz(
 
   // ── Rendimentos ──
   const carrosVendidos = new Set<number>(); // vendidos no período
+  const vendasSemViatura: Movimento[] = [];
   for (const m of movs) {
     if (!noPeriodo(m) || !eReceita(m)) continue;
     const cid = carroDaReceita(m);
     if (cid != null) carrosVendidos.add(cid);
+    else if ((eVendaViatura(m) || m.centro_custo === 'Stand') && /venda|\b[A-Z0-9]{2}-[A-Z0-9]{2}-[A-Z0-9]{2}\b/i.test(m.descricao || ''))
+      vendasSemViatura.push(m);
     // A mesma venda registada no dashboard e faturada (SAF-T) conta só pela fatura.
     if (eVendaViatura(m) && cid != null && temFaturaSaft.has(cid)) continue;
     const area = eVendaViatura(m) ? 'Stand' : m.centro_custo;
@@ -303,7 +308,7 @@ export function calcularMatriz(
   for (const a of AREAS) margem[a] = rendimentos[a] - gastos[a];
 
   return {
-    linhas, rendimentos, gastos, margem, estrutura, porClassificar, emStock, nVendas: carrosVendidos.size, semPrecoCompra,
+    linhas, rendimentos, gastos, margem, estrutura, porClassificar, emStock, nVendas: carrosVendidos.size, semPrecoCompra, vendasSemViatura,
     detalhe, detalheEstrutura, detalhePorClassificar, detalheEmStock,
   };
 }
