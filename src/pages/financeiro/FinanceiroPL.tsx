@@ -9,7 +9,10 @@ import { useCarros, useConfiguracoes, useFinanceiro, useGuardarConfiguracao } fr
 import { FaturaDialog } from '@/components/financeiro/FaturaDialog';
 import { MovimentosPLDialog, type SelecaoPL } from '@/components/financeiro/MovimentosPLDialog';
 import { mesDe, naturezasSugeridas, nomeMes } from '@/lib/financeiro';
-import { eur } from '@/lib/operacoes/custos';
+import { eur as eurDecimal } from '@/lib/operacoes/custos';
+
+/** P&L sem cêntimos: arredonda ao euro. */
+const eur = (n: number) => eurDecimal(Math.round(n) || 0);
 import type { Movimento } from '@/lib/operacoes/types';
 import {
   AREAS,
