@@ -1,7 +1,7 @@
 // P&L — Matriz de margem bruta por área de negócio (TVDE / Turismo / Stand).
 // Estrutura da sheet "MATRIZ DE MARGEM POR ÁREA DE NEGÓCIO" (Dos Inocentes, Lda), 2026-11-30.
 // Tudo s/ IVA. Fonte: tabela `financeiro` (+ `carros` para o custo das vendas do Stand).
-import { precoCompra, toNum } from '@/lib/operacoes/custos';
+import { precoCompraFatura, toNum } from '@/lib/operacoes/custos';
 import type { Carro, Movimento } from '@/lib/operacoes/types';
 
 export const AREAS = ['TVDE', 'Turismo', 'Stand'] as const;
@@ -88,17 +88,30 @@ export const eGasto = (m: Movimento) =>
   !eSaft(m) && m.tipo !== 'Compra' && (toNum(m.valor) < 0 || (toNum(m.valor) === 0 && (m.tipo === 'Custo' || m.tipo === 'Despesa')));
 
 /** Reparte um valor pelas áreas segundo as %; o que não somar 100% fica por imputar. */
-function repartir(valor: number, pct: Pct, alvo: Valores): number {
+function repartir(valor: number, pct: Pct, alvo: (a: Area, v: number, p: number) => void): number {
   let usado = 0;
   for (const a of AREAS) {
     const p = Number(pct[a] || 0);
     if (p > 0) {
-      alvo[a] += (valor * p) / 100;
+      alvo(a, (valor * p) / 100, p);
       usado += p;
     }
   }
   return usado >= 100 ? 0 : (valor * (100 - usado)) / 100;
 }
+
+/** Um movimento (ou parte dele) que entra num valor da matriz. */
+export interface Parcela {
+  /** Movimento do Financeiro; `null` = preço de compra tirado da ficha da viatura. */
+  mov: Movimento | null;
+  /** Valor que entra na célula (s/ IVA; parte imputada quando há %). */
+  valor: number;
+  /** Explicação (ex.: "50% de 1.000 €", "Compra · AA-00-BB"). */
+  nota?: string;
+  /** Viatura a que se refere (custo das vendas). */
+  carro?: Carro;
+}
+export type Detalhe = Record<LinhaId, Record<Area, Parcela[]>>;
 
 export interface ResultadoPL {
   linhas: Record<LinhaId, Valores>;
@@ -115,6 +128,11 @@ export interface ResultadoPL {
   nVendas: number;
   /** Dessas, quantas não têm preço de compra (custo das vendas incompleto). */
   semPrecoCompra: number;
+  /** Movimentos que compõem cada célula da matriz e as caixas de baixo. */
+  detalhe: Detalhe;
+  detalheEstrutura: Parcela[];
+  detalhePorClassificar: Parcela[];
+  detalheEmStock: Parcela[];
 }
 
 /**
@@ -132,6 +150,15 @@ export function calcularMatriz(
   const porClassificar = { receita: 0, gastos: 0, n: 0 };
   let estrutura = 0;
   let emStock = 0;
+  const detalhe = Object.fromEntries(LINHAS.map((l) => [l.id, { TVDE: [], Turismo: [], Stand: [] }])) as unknown as Detalhe;
+  const detalheEstrutura: Parcela[] = [];
+  const detalhePorClassificar: Parcela[] = [];
+  const detalheEmStock: Parcela[] = [];
+  const somar = (linha: LinhaId, area: Area, p: Parcela) => {
+    linhas[linha][area] += p.valor;
+    detalhe[linha][area].push(p);
+  };
+  const pctNota = (p: number, total: number) => `${p}% de ${total.toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 
   const carroPorId = new Map(carros.map((c) => [c.id, c]));
   const carroPorMatricula = new Map(carros.filter((c) => c.matricula).map((c) => [norm(c.matricula).replace(/\s/g, ''), c]));
@@ -167,9 +194,10 @@ export function calcularMatriz(
     if (!eArea(area)) {
       porClassificar.receita += sv(m);
       porClassificar.n++;
+      detalhePorClassificar.push({ mov: m, valor: sv(m), nota: 'Rendimento sem centro de custo' });
       continue;
     }
-    linhas[area === 'TVDE' ? 'plataformas' : area === 'Stand' ? 'garagem' : 'turismo'][area] += sv(m);
+    somar(area === 'TVDE' ? 'plataformas' : area === 'Stand' ? 'garagem' : 'turismo', area, { mov: m, valor: sv(m) });
   }
 
   // ── Custo das vendas (Stand): compra + custos da viatura até à data da venda ──
@@ -179,21 +207,32 @@ export function calcularMatriz(
   for (const cid of carrosVendidos) {
     const carro = carroPorId.get(cid);
     const doCarro = movs.filter((m) => m.carro_id === cid);
-    const custos = doCarro.filter((m) => eGasto(m) && custoAteVenda(m)).reduce((s, m) => s + sv(m), 0);
-    const compra = carro ? precoCompra(carro, doCarro) : 0;
+    const mat = carro?.matricula || `viatura ${cid}`;
+    let compra = 0;
+    if (precoCompraFatura(doCarro) != null) {
+      for (const m of doCarro.filter((x) => x.tipo === 'Compra')) {
+        compra += sv(m);
+        somar('custo_vendas', 'Stand', { mov: m, valor: sv(m), nota: `Compra · ${mat}`, carro });
+      }
+    } else if (carro && toNum(carro.preco_compra) > 0) {
+      compra = toNum(carro.preco_compra);
+      somar('custo_vendas', 'Stand', { mov: null, valor: compra, nota: `Preço de compra da ficha · ${mat}`, carro });
+    }
     if (!(compra > 0)) semPrecoCompra++;
-    linhas.custo_vendas.Stand += compra + custos;
+    for (const m of doCarro.filter((x) => eGasto(x) && custoAteVenda(x)))
+      somar('custo_vendas', 'Stand', { mov: m, valor: sv(m), nota: `Custo até à venda · ${mat}`, carro });
   }
   const eViaturaEmStock = (m: Movimento) =>
     m.carro_id != null && !dataVenda.has(m.carro_id) && carroPorId.get(m.carro_id)?.tipo_gestao === 'Venda';
 
   // ── Restantes gastos ──
-  const imputaveis = new Map<LinhaId, number>();
+  const imputaveis = new Map<LinhaId, Movimento[]>();
   for (const m of movs) {
     if (!noPeriodo(m) || !eGasto(m)) continue;
     if (custoAteVenda(m)) continue; // custo da viatura vendida: está no custo das vendas (do período da venda)
     if (eViaturaEmStock(m)) {
       emStock += sv(m);
+      detalheEmStock.push({ mov: m, valor: sv(m) });
       continue;
     }
     const linha = linhaDaNatureza.get(norm(m.categoria)) || 'outros';
@@ -203,23 +242,41 @@ export function calcularMatriz(
       const quem = norm(`${m.contraparte || ''} ${m.descricao || ''}`);
       const regra = criterios.pessoal.find((p) => p.nome && quem.includes(norm(p.nome)));
       if (regra) {
-        const resto = repartir(valor, regra.pct, linhas.pessoal);
-        if (resto) { porClassificar.gastos += resto; porClassificar.n++; }
+        const resto = repartir(valor, regra.pct, (a, v, p) =>
+          somar('pessoal', a, { mov: m, valor: v, nota: `${regra.nome}: ${pctNota(p, valor)}` }));
+        if (resto) {
+          porClassificar.gastos += resto;
+          porClassificar.n++;
+          detalhePorClassificar.push({ mov: m, valor: resto, nota: `${regra.nome}: parte sem % de imputação` });
+        }
         continue;
       }
     }
     const pct = criterios.linhas[linha];
     if (pct && Object.values(pct).some((p) => Number(p) > 0)) {
-      imputaveis.set(linha, (imputaveis.get(linha) || 0) + valor);
+      imputaveis.set(linha, [...(imputaveis.get(linha) || []), m]);
       continue;
     }
-    if (eArea(m.centro_custo)) linhas[linha][m.centro_custo] += valor;
-    else if (m.centro_custo === 'Geral') estrutura += valor;
-    else { porClassificar.gastos += valor; porClassificar.n++; }
+    if (eArea(m.centro_custo)) somar(linha, m.centro_custo, { mov: m, valor });
+    else if (m.centro_custo === 'Geral') {
+      estrutura += valor;
+      detalheEstrutura.push({ mov: m, valor });
+    } else {
+      porClassificar.gastos += valor;
+      porClassificar.n++;
+      detalhePorClassificar.push({ mov: m, valor, nota: 'Gasto sem centro de custo' });
+    }
   }
-  for (const [linha, total] of imputaveis) {
-    const resto = repartir(total, criterios.linhas[linha]!, linhas[linha]);
-    if (resto) porClassificar.gastos += resto;
+  for (const [linha, lista] of imputaveis) {
+    for (const m of lista) {
+      const valor = sv(m);
+      const resto = repartir(valor, criterios.linhas[linha]!, (a, v, p) =>
+        somar(linha, a, { mov: m, valor: v, nota: `% estimada: ${pctNota(p, valor)}` }));
+      if (resto) {
+        porClassificar.gastos += resto;
+        detalhePorClassificar.push({ mov: m, valor: resto, nota: 'Parte sem % de imputação' });
+      }
+    }
   }
 
   const soma = (grupo: LinhaDef['grupo']) => {
@@ -232,7 +289,10 @@ export function calcularMatriz(
   const margem = zero();
   for (const a of AREAS) margem[a] = rendimentos[a] - gastos[a];
 
-  return { linhas, rendimentos, gastos, margem, estrutura, porClassificar, emStock, nVendas: carrosVendidos.size, semPrecoCompra };
+  return {
+    linhas, rendimentos, gastos, margem, estrutura, porClassificar, emStock, nVendas: carrosVendidos.size, semPrecoCompra,
+    detalhe, detalheEstrutura, detalhePorClassificar, detalheEmStock,
+  };
 }
 
 export const totalDe = (v: Valores) => AREAS.reduce((s, a) => s + v[a], 0);

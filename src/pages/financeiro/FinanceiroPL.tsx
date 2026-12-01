@@ -6,7 +6,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ErrorBox } from '@/components/operacoes/shared';
 import { useCarros, useConfiguracoes, useFinanceiro, useGuardarConfiguracao } from '@/hooks/useOperacoes';
-import { mesDe, nomeMes } from '@/lib/financeiro';
+import { FaturaDialog } from '@/components/financeiro/FaturaDialog';
+import { MovimentosPLDialog, type SelecaoPL } from '@/components/financeiro/MovimentosPLDialog';
+import { mesDe, naturezasSugeridas, nomeMes } from '@/lib/financeiro';
 import { eur } from '@/lib/operacoes/custos';
 import type { Movimento } from '@/lib/operacoes/types';
 import {
@@ -19,6 +21,8 @@ import {
   type Area,
   type CriteriosPL,
   type LinhaDef,
+  type LinhaId,
+  type Parcela,
   type Pct,
   type Valores,
 } from '@/lib/plMatriz';
@@ -67,14 +71,33 @@ export default function FinanceiroPL() {
   const comTotal = (v: Valores) => ({ ...v, Total: totalDe(v) });
   const rend = comTotal(r.rendimentos);
 
+  const naturezas = useMemo(() => naturezasSugeridas(movs), [movs]);
+  const [selecao, setSelecao] = useState<SelecaoPL | null>(null);
+  const [fatura, setFatura] = useState<Movimento | null>(null);
+  const periodo = mes ? rotuloMes(mes) : `Ano ${anoAtivo}`;
+  /** Movimentos de umas linhas numa coluna (área ou Total); `negativas` entram com sinal menos (margem). */
+  const parcelasDe = (ids: LinhaId[], c: Area | 'Total', negativas: LinhaId[] = []): Parcela[] =>
+    [...ids, ...negativas].flatMap((id) =>
+      (c === 'Total' ? AREAS : [c]).flatMap((a) =>
+        r.detalhe[id][a].map((p) => (negativas.includes(id) ? { ...p, valor: -p.valor } : p)),
+      ),
+    );
+  const abrir = (titulo: string, ids: LinhaId[], c: Area | 'Total', negativas: LinhaId[] = []) =>
+    setSelecao({ titulo: `${titulo} — ${c === 'Total' ? 'Total' : c}`, subtitulo: periodo, parcelas: parcelasDe(ids, c, negativas) });
+  const idsGrupo = (g: LinhaDef['grupo']) => LINHAS.filter((l) => l.grupo === g).map((l) => l.id);
+
   if (isError) return <DashboardLayout><ErrorBox text="Erro ao carregar os movimentos financeiros." /></DashboardLayout>;
 
-  const celulas = (v: Valores, negrito = false) => {
+  const celulas = (v: Valores, titulo: string, ids: LinhaId[], negrito = false) => {
     const t = comTotal(v);
     return COLUNAS.map((c) => (
       <Fragment key={c}>
         <td className={cn('px-3 py-2 text-right tabular-nums', negrito && 'font-semibold', c === 'Total' && 'bg-muted/30')}>
-          {t[c] ? eur(t[c]) : <span className="text-muted-foreground">—</span>}
+          {t[c] ? (
+            <button type="button" className="tabular-nums underline-offset-2 hover:text-primary hover:underline" onClick={() => abrir(titulo, ids, c)}>
+              {eur(t[c])}
+            </button>
+          ) : <span className="text-muted-foreground">—</span>}
         </td>
         <td className={cn('px-2 py-2 text-right text-[11px] text-muted-foreground tabular-nums', c === 'Total' && 'bg-muted/30')}>
           {t[c] ? pctDe(t[c], rend[c]) : ''}
@@ -102,15 +125,15 @@ export default function FinanceiroPL() {
             {l.imputavel && criterios.linhas[l.id] && <span className="ml-2 whitespace-nowrap rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-normal text-sky-500">% estimada</span>}
           </div>
         </td>
-        {celulas(r.linhas[l.id])}
+        {celulas(r.linhas[l.id], l.nome, [l.id])}
       </tr>
     );
   };
 
-  const cabecalhoGrupo = (nome: string, v: Valores, tom: string) => (
+  const cabecalhoGrupo = (nome: string, grupo: LinhaDef['grupo'], v: Valores, tom: string) => (
     <tr className="border-t-2 border-border bg-muted/40">
       <td className={cn('sticky left-0 z-10 bg-muted px-3 py-2 text-xs font-bold uppercase tracking-wide', tom)}>{nome}</td>
-      {celulas(v, true)}
+      {celulas(v, nome, idsGrupo(grupo), true)}
     </tr>
   );
 
@@ -153,9 +176,9 @@ export default function FinanceiroPL() {
                     </tr>
                   </thead>
                   <tbody>
-                    {cabecalhoGrupo('Rendimentos', r.rendimentos, 'text-emerald-600')}
+                    {cabecalhoGrupo('Rendimentos', 'rendimentos', r.rendimentos, 'text-emerald-600')}
                     {LINHAS.filter((l) => l.grupo === 'rendimentos').map(linhaGrupo)}
-                    {cabecalhoGrupo('Gastos', r.gastos, 'text-rose-600')}
+                    {cabecalhoGrupo('Gastos', 'gastos', r.gastos, 'text-rose-600')}
                     {LINHAS.filter((l) => l.grupo === 'gastos').map(linhaGrupo)}
                     <tr className="border-t-2 border-foreground/30 bg-muted/50">
                       <td className="sticky left-0 z-10 bg-muted px-3 py-3 text-sm font-bold">MARGEM BRUTA</td>
@@ -163,7 +186,11 @@ export default function FinanceiroPL() {
                         const v = comTotal(r.margem)[c];
                         return (
                           <Fragment key={c}>
-                            <td className={cn('px-3 py-3 text-right text-sm font-bold tabular-nums', v >= 0 ? 'text-emerald-600' : 'text-rose-600')}>{eur(v)}</td>
+                            <td className={cn('px-3 py-3 text-right text-sm font-bold tabular-nums', v >= 0 ? 'text-emerald-600' : 'text-rose-600')}>
+                              <button type="button" className="tabular-nums underline-offset-2 hover:underline" onClick={() => abrir('Margem bruta', idsGrupo('rendimentos'), c, idsGrupo('gastos'))}>
+                                {eur(v)}
+                              </button>
+                            </td>
                             <td className="px-2 py-3 text-right text-[11px] font-semibold text-muted-foreground tabular-nums">{pctDe(v, rend[c])}</td>
                           </Fragment>
                         );
@@ -180,27 +207,43 @@ export default function FinanceiroPL() {
             </section>
 
             <div className="grid gap-3 md:grid-cols-3">
-              <Caixa titulo="Custos de estrutura (Geral)" valor={eur(r.estrutura)} nota="Centro de custo Geral: fora da margem bruta, sem repartição por área." />
               <Caixa
+                titulo="Custos de estrutura (Geral)"
+                valor={eur(r.estrutura)}
+                nota="Centro de custo Geral: fora da margem bruta, sem repartição por área."
+                onClick={() => setSelecao({ titulo: 'Custos de estrutura (Geral)', subtitulo: periodo, parcelas: r.detalheEstrutura })}
+              />
+              <Caixa
+                onClick={() => setSelecao({ titulo: 'Por classificar', subtitulo: periodo, parcelas: r.detalhePorClassificar })}
                 titulo="Por classificar"
                 valor={`${eur(r.porClassificar.gastos)} gastos · ${eur(r.porClassificar.receita)} rendimentos`}
                 nota={`${r.porClassificar.n} movimento(s) sem centro de custo. Classificar em Financeiro → Movimentos para entrarem na matriz.`}
                 alerta={r.porClassificar.n > 0}
               />
-              <Caixa titulo="Viaturas em stock" valor={eur(r.emStock)} nota="Custos do período de viaturas do Stand ainda não vendidas: entram no custo das vendas quando forem vendidas." />
+              <Caixa
+                onClick={() => setSelecao({ titulo: 'Viaturas em stock', subtitulo: periodo, parcelas: r.detalheEmStock })}
+                titulo="Viaturas em stock" valor={eur(r.emStock)} nota="Custos do período de viaturas do Stand ainda não vendidas: entram no custo das vendas quando forem vendidas." />
             </div>
 
             <Criterios criterios={criterios} onGuardar={(c) => guardarConfig(CHAVE_CRITERIOS, JSON.stringify(c))} />
           </>
         )}
+        <MovimentosPLDialog selecao={selecao} onClose={() => setSelecao(null)} onAbrir={(p) => setFatura(p.mov)} />
+        <FaturaDialog open={!!fatura} mov={fatura} carros={carros} naturezas={naturezas} onOpenChange={(o) => { if (!o) setFatura(null); }} />
       </div>
     </DashboardLayout>
   );
 }
 
-function Caixa({ titulo, valor, nota, alerta }: { titulo: string; valor: string; nota: string; alerta?: boolean }) {
+function Caixa({ titulo, valor, nota, alerta, onClick }: { titulo: string; valor: string; nota: string; alerta?: boolean; onClick?: () => void }) {
   return (
-    <div className={cn('rounded-xl border bg-card p-4', alerta ? 'border-amber-500/40' : 'border-border')}>
+    <div
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onClick={onClick}
+      onKeyDown={(e) => { if (onClick && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onClick(); } }}
+      className={cn('rounded-xl border bg-card p-4', alerta ? 'border-amber-500/40' : 'border-border', onClick && 'cursor-pointer hover:bg-muted/40')}
+    >
       <div className="flex items-center gap-1 text-xs text-muted-foreground">
         {alerta && <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />}
         {titulo}
