@@ -18,7 +18,8 @@ import {
   normalizeText,
 } from '@/lib/operacoes/constants';
 import { apagarFaturaFicheiro, deleteCentral, listDriveFiles, uploadDriveDoc } from '@/lib/operacoes/central';
-import { eur, precoCompraFatura, toNum } from '@/lib/operacoes/custos';
+import { eur, lerComissaoInvestidor, precoCompraFatura, toNum } from '@/lib/operacoes/custos';
+import { ComissaoInvestidorCampo } from './ComissaoInvestidorCampo';
 import { valorSemIva } from '@/lib/financeiro';
 import type { Carro, DriveFile } from '@/lib/operacoes/types';
 import { imprimirFichaComercial } from '@/lib/operacoes/fichaComercial';
@@ -69,6 +70,8 @@ interface Form {
   proprietario: string;
   investidorId: string;
   pctInvestidor: string;
+  tipoComissao: 'pct' | 'valor';
+  valorComissao: string;
   gestao: string;
   estado: string;
   precoVenda: string;
@@ -120,6 +123,8 @@ function formFromCarro(v: Carro): Form {
     proprietario: v.investidor_id ? 'Investidor' : 'VIANTA',
     investidorId: v.investidor_id ? String(v.investidor_id) : '',
     pctInvestidor: v.pct_investidor == null ? '' : String(v.pct_investidor),
+    tipoComissao: v.comissao_investidor_venda != null && v.comissao_investidor_venda !== '' ? 'valor' : 'pct',
+    valorComissao: v.comissao_investidor_venda == null ? '' : String(v.comissao_investidor_venda),
     gestao: v.tipo_gestao || 'Aluguer',
     estado: v.estado || 'Alugado',
     precoVenda: s(v.preco_venda),
@@ -285,11 +290,11 @@ function Body({
     }
 
     const isInvestidor = form.proprietario === 'Investidor';
-    // Viatura de investidor: a comissão (% da margem bruta s/ IVA) é obrigatória.
-    const pctNum = form.pctInvestidor.trim() === '' ? null : toNum(form.pctInvestidor);
-    if (isInvestidor && (pctNum == null || pctNum < 0 || pctNum > 100)) {
+    // Viatura de investidor: a comissão (% da margem bruta s/ IVA ou valor fixo na venda) é obrigatória.
+    const comissao = lerComissaoInvestidor(form.tipoComissao, form.pctInvestidor, form.valorComissao);
+    if (isInvestidor && 'erro' in comissao) {
       setTab('carac');
-      toast.error('Indique a comissão do investidor (% da margem bruta s/ IVA, entre 0 e 100).');
+      toast.error(comissao.erro);
       return;
     }
     const investidor = isInvestidor
@@ -310,7 +315,8 @@ function Body({
       kms_atuais: form.kms || null,
       proprietario: isInvestidor ? (investidor ? investidor.nome : null) : 'VIANTA',
       investidor_id: investidor ? investidor.id : null,
-      pct_investidor: isInvestidor ? pctNum : null,
+      pct_investidor: isInvestidor && !('erro' in comissao) ? comissao.pct_investidor : null,
+      comissao_investidor_venda: isInvestidor && !('erro' in comissao) ? comissao.comissao_investidor_venda : null,
       tipo_gestao: form.gestao || null,
       preco_venda: form.precoVenda || null,
       iva_venda: form.ivaVenda === '' ? null : Number(form.ivaVenda),
@@ -518,14 +524,14 @@ function Body({
               </Field>
             )}
             {form.proprietario === 'Investidor' && (
-              <Field label="Comissão do investidor (% da margem bruta s/ IVA)" className="sm:col-span-2" required>
-                <Input
-                  inputMode="decimal"
-                  placeholder="ex.: 30"
-                  value={form.pctInvestidor}
-                  onChange={(e) => set('pctInvestidor', e.target.value)}
-                />
-              </Field>
+              <ComissaoInvestidorCampo
+                tipo={form.tipoComissao}
+                pct={form.pctInvestidor}
+                valor={form.valorComissao}
+                onTipo={(t) => set('tipoComissao', t)}
+                onPct={(v) => set('pctInvestidor', v)}
+                onValor={(v) => set('valorComissao', v)}
+              />
             )}
             <Field label="Tipo Gestão">
               <NativeSelect value={form.gestao} onChange={(e) => set('gestao', e.target.value)}>

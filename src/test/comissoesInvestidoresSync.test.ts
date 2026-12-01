@@ -33,3 +33,26 @@ describe('comissoes-investidores-sync', () => {
     expect(r.margem).toBe(Math.round((r.margemBruta - 1000) * 100) / 100);
   });
 });
+
+describe('comissão do investidor em valor fixo', () => {
+  const fixo = { ...carro, pct_investidor: null, comissao_investidor_venda: 1500 };
+
+  it('a função regista o valor fixo e a ficha usa-o', () => {
+    const [m] = comissoesEmFalta(movs, [fixo]);
+    expect(m.valor).toBe(-1500);
+    expect(m.descricao).toContain('valor fixo');
+    const r = resumoCarro(fixo as unknown as Carro, movs as unknown as Movimento[]);
+    expect(r.comissaoInvestidor).toBe(1500);
+    expect(r.comissaoFixa).toBe(1500);
+    expect(r.faltaPct).toBe(false);
+    expect(r.margem).toBe(Math.round((r.margemBruta - 1500) * 100) / 100);
+  });
+
+  it('lerComissaoInvestidor valida % e valor', async () => {
+    const { lerComissaoInvestidor } = await import('@/lib/operacoes/custos');
+    expect(lerComissaoInvestidor('pct', '30', '')).toEqual({ pct_investidor: 30, comissao_investidor_venda: null });
+    expect(lerComissaoInvestidor('valor', '', '1.500,50')).toEqual({ pct_investidor: null, comissao_investidor_venda: 1500.5 });
+    expect('erro' in lerComissaoInvestidor('pct', '120', '')).toBe(true);
+    expect('erro' in lerComissaoInvestidor('valor', '', '')).toBe(true);
+  });
+});
