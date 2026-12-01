@@ -2,7 +2,10 @@ import { useMemo, useState } from 'react';
 import { Paperclip } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { eur } from '@/lib/operacoes/custos';
+import { eur as eurDecimal } from '@/lib/operacoes/custos';
+
+/** P&L sem cêntimos: arredonda ao euro. */
+const eur = (n: number) => eurDecimal(Math.round(n) || 0);
 import type { Parcela } from '@/lib/plMatriz';
 import { cn } from '@/lib/utils';
 
