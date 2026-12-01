@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-// @ts-expect-error — função Netlify em JavaScript (sem tipos)
 import { marcaModelo, viaturasEmFalta } from '../../netlify/functions/viaturas-vendidas-sync.js';
 
 const venda = (o: Record<string, unknown>) => ({
