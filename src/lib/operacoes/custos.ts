@@ -75,6 +75,29 @@ export const eComissaoInvestidor = (m: Movimento) => (m.categoria || '') === NAT
 export const temInvestidor = (carro: Carro) =>
   carro.investidor_id != null || (!!carro.proprietario && carro.proprietario !== 'VIANTA');
 
+/** Comissão do investidor na venda como valor fixo (€ s/ IVA), ou `null` se é por %. */
+export function comissaoFixaInvestidor(carro: Carro): number | null {
+  const v = carro.comissao_investidor_venda;
+  if (v == null || v === '') return null;
+  const n = toNum(v);
+  return n >= 0 ? n : null;
+}
+
+/**
+ * Lê o campo "Comissão do investidor" dos formulários (% da margem ou valor fixo da venda).
+ * Devolve as colunas a gravar, ou o erro a mostrar.
+ */
+export function lerComissaoInvestidor(tipo: 'pct' | 'valor', pct: string, valor: string) {
+  if (tipo === 'valor') {
+    const n = valor.trim() === '' ? null : toNum(valor);
+    if (n == null || n < 0) return { erro: 'Indique o valor da comissão do investidor na venda (€ s/ IVA).' } as const;
+    return { pct_investidor: null, comissao_investidor_venda: n } as const;
+  }
+  const n = pct.trim() === '' ? null : toNum(pct);
+  if (n == null || n < 0 || n > 100) return { erro: 'Indique a comissão do investidor (% da margem bruta s/ IVA, entre 0 e 100).' } as const;
+  return { pct_investidor: n, comissao_investidor_venda: null } as const;
+}
+
 /** % da margem bruta s/ IVA do investidor (0-100) ou `null` se não está preenchida. */
 export function pctInvestidor(carro: Carro): number | null {
   if (carro.pct_investidor == null || carro.pct_investidor === '') return null;
@@ -111,11 +134,14 @@ export function resumoCarro(carro: Carro, movs: Movimento[]) {
   // Com a comissão já registada no Financeiro vale o valor registado (corrigido no pagamento); senão a % da ficha.
   const registadas = movs.filter(eComissaoInvestidor);
   const comissaoRegistada = registadas.length ? -registadas.reduce((a, m) => a + semIva(m), 0) : null;
-  const faltaPct = investidor && pct == null && !registadas.length;
-  const comissao = comissaoRegistada ?? (pct != null ? divisaoMargem(margemBruta, pct).investidor : 0);
+  // Venda com comissão em valor fixo: vale o valor da ficha em vez da %.
+  const fixa = investidor && carro.tipo_gestao === 'Venda' ? comissaoFixaInvestidor(carro) : null;
+  const comissaoValor = comissaoRegistada ?? fixa;
+  const faltaPct = investidor && pct == null && comissaoValor == null;
+  const comissao = comissaoValor ?? (pct != null ? divisaoMargem(margemBruta, pct).investidor : 0);
   const margem =
-    comissaoRegistada != null
-      ? Math.round((margemBruta - comissaoRegistada) * 100) / 100
+    comissaoValor != null
+      ? Math.round((margemBruta - comissaoValor) * 100) / 100
       : pct != null
         ? divisaoMargem(margemBruta, pct).vianta
         : margemBruta;
@@ -123,6 +149,10 @@ export function resumoCarro(carro: Carro, movs: Movimento[]) {
     margemBruta,
     investidor,
     pctInvestidor: pct,
+    /** Comissão da venda em valor fixo (ficha), quando não é por %. */
+    comissaoFixa: fixa,
+    /** A comissão vem de um movimento registado no Financeiro. */
+    comissaoRegistada: comissaoRegistada != null,
     comissaoInvestidor: comissao,
     faltaPct,
     faltaCompra,

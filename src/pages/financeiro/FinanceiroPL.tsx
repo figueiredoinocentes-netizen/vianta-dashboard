@@ -94,7 +94,7 @@ export default function FinanceiroPL() {
       }
     };
     juntar(r.semPrecoCompra, 'sem preço de compra');
-    juntar(r.semPctInvestidor, 'falta % do investidor');
+    juntar(r.semPctInvestidor, 'falta % ou valor do investidor');
     juntar(r.semProprietario, 'proprietário por definir');
     return [...m.values()];
   })();
@@ -233,7 +233,7 @@ export default function FinanceiroPL() {
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
                   Viaturas vendidas no período ({periodo}) com dados em falta. Sem preço de compra ou sem a viatura no sistema, o custo das vendas fica por baixo;
-                  sem a % do investidor (ou sem saber de quem é a viatura), a comissão do investidor fica por calcular. Em ambos os casos a margem fica por cima.
+                  sem a % ou o valor da comissão do investidor (ou sem saber de quem é a viatura), a comissão do investidor fica por calcular. Em ambos os casos a margem fica por cima.
                   Viaturas em consignação não entram na verificação do preço de compra.
                 </p>
                 <ul className="mt-2 space-y-1">

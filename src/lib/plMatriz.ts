@@ -1,7 +1,7 @@
 // P&L — Matriz de margem bruta por área de negócio (TVDE / Turismo / Stand).
 // Estrutura da sheet "MATRIZ DE MARGEM POR ÁREA DE NEGÓCIO" (Dos Inocentes, Lda), 2026-11-30.
 // Tudo s/ IVA. Fonte: tabela `financeiro` (+ `carros` para o custo das vendas do Stand).
-import { eComissaoInvestidor, precoCompraFatura, resumoCarro, toNum } from '@/lib/operacoes/custos';
+import { comissaoFixaInvestidor, eComissaoInvestidor, precoCompraFatura, resumoCarro, toNum } from '@/lib/operacoes/custos';
 import type { Carro, Movimento } from '@/lib/operacoes/types';
 
 export const AREAS = ['TVDE', 'Turismo', 'Stand'] as const;
@@ -257,7 +257,8 @@ export function calcularMatriz(
       continue;
     }
     const pct = carro?.pct_investidor == null || carro.pct_investidor === '' ? NaN : toNum(carro.pct_investidor);
-    if (!(pct >= 0 && pct <= 100)) {
+    const fixa = carro ? comissaoFixaInvestidor(carro) : null;
+    if (!(pct >= 0 && pct <= 100) && fixa == null && !doCarro.some(eComissaoInvestidor)) {
       semPctInvestidor.push(venda);
       continue;
     }
@@ -270,7 +271,9 @@ export function calcularMatriz(
       somar('comissoes_investidores', 'Stand', {
         mov: null,
         valor: resumo.comissaoInvestidor,
-        nota: `Estimativa (ainda não registada): ${pct}% de ${resumo.margemBruta.toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} € de margem · ${mat}${proprietario ? ` · ${proprietario}` : ''}`,
+        nota: fixa != null
+          ? `Estimativa (ainda não registada): valor fixo da ficha · ${mat}${proprietario ? ` · ${proprietario}` : ''}`
+          : `Estimativa (ainda não registada): ${pct}% de ${resumo.margemBruta.toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} € de margem · ${mat}${proprietario ? ` · ${proprietario}` : ''}`,
         carro,
       });
   }

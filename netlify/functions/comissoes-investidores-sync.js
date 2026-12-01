@@ -39,6 +39,12 @@ export function margemViatura(carro, movs) {
 }
 
 const deInvestidor = (c) => c.investidor_id != null || (!!c.proprietario && c.proprietario !== 'VIANTA');
+/** Comissão da venda em valor fixo (€ s/ IVA) da ficha, ou null se é por %. */
+const fixaDe = (c) => {
+  if (c.comissao_investidor_venda == null || c.comissao_investidor_venda === '') return null;
+  const n = toNum(c.comissao_investidor_venda);
+  return n >= 0 ? n : null;
+};
 const pctDe = (c) => {
   if (c.pct_investidor == null || c.pct_investidor === '') return null;
   const n = toNum(c.pct_investidor);
@@ -59,10 +65,11 @@ export function comissoesEmFalta(movs, carros, investidores = [], desde = DESDE)
     const data = String(c.data_venda || '').slice(0, 10) || datasVenda[0];
     if (!data || data < desde) continue;
     const pct = pctDe(c);
-    if (pct == null) continue; // falta a % (aviso no P&L)
+    const fixa = fixaDe(c);
+    if (pct == null && fixa == null) continue; // falta a % ou o valor (aviso no P&L)
     const { margem, compra } = margemViatura(c, ms);
     if (!(compra > 0)) continue; // falta o preço de compra (aviso no P&L)
-    const comissao = Math.round(margem * pct) / 100;
+    const comissao = fixa != null ? fixa : Math.round(margem * pct) / 100;
     if (!comissao) continue;
     const investidor = nomeInvestidor.get(c.investidor_id) || (c.proprietario !== 'VIANTA' ? c.proprietario : null) || null;
     novos.push({
@@ -72,7 +79,11 @@ export function comissoesEmFalta(movs, carros, investidores = [], desde = DESDE)
       categoria: NATUREZA,
       centro_custo: 'Stand',
       contraparte: investidor,
-      descricao: `Comissão do investidor: ${pct}% de ${margem.toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} € de margem (${c.matricula || `viatura ${c.id}`}) — valor provisório, corrigir no pagamento`,
+      descricao: `Comissão do investidor: ${
+        fixa != null
+          ? 'valor fixo da ficha'
+          : `${pct}% de ${margem.toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} € de margem`
+      } (${c.matricula || `viatura ${c.id}`}) — valor provisório, corrigir no pagamento`,
       valor: -comissao,
       valor_sem_iva: -comissao,
       iva: 0,
@@ -94,7 +105,7 @@ export async function sincronizar() {
   };
   const [movs, carros, investidores] = await Promise.all([
     ler('financeiro', 'id,carro_id,data,tipo,categoria,valor,valor_sem_iva'),
-    ler('carros', 'id,matricula,estado,tipo_gestao,proprietario,investidor_id,pct_investidor,preco_compra,preco_venda,iva_venda,data_venda'),
+    ler('carros', 'id,matricula,estado,tipo_gestao,proprietario,investidor_id,pct_investidor,comissao_investidor_venda,preco_compra,preco_venda,iva_venda,data_venda'),
     ler('investidores', 'id,nome'),
   ]);
   const novos = comissoesEmFalta(movs, carros, investidores);

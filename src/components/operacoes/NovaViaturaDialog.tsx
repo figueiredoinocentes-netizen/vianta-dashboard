@@ -28,7 +28,8 @@ import {
   validarFaturaCompra,
   type FaturaCompraValores,
 } from '@/lib/faturaCompra';
-import { toNum } from '@/lib/operacoes/custos';
+import { lerComissaoInvestidor, toNum } from '@/lib/operacoes/custos';
+import { ComissaoInvestidorCampo } from './ComissaoInvestidorCampo';
 import { faltamParaEstado, hibridoTemEletrico } from '@/lib/operacoes/estadoRequisitos';
 import { useCentralWrites, useInvestidores, useCarros, errorMessage } from '@/hooks/useOperacoes';
 import { marcasRegistadas, nomeCarro } from '@/lib/operacoes/identidadeViatura';
@@ -48,6 +49,8 @@ const EMPTY = {
   proprietario: 'VIANTA',
   investidorId: '',
   pctInvestidor: '',
+  tipoComissao: 'pct' as 'pct' | 'valor',
+  valorComissao: '',
   gestao: 'Aluguer',
   estado: 'Em Preparação',
   precoVenda: '',
@@ -102,9 +105,8 @@ export function NovaViaturaDialog({
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     if (!form.aquisicao) return toast.error('Escolha se a viatura é de compra ou de consignação.');
-    const pctNum = form.pctInvestidor.trim() === '' ? null : toNum(form.pctInvestidor);
-    if (form.proprietario === 'Investidor' && (pctNum == null || pctNum < 0 || pctNum > 100))
-      return toast.error('Indique a comissão do investidor (% da margem bruta s/ IVA, entre 0 e 100).');
+    const comissao = lerComissaoInvestidor(form.tipoComissao, form.pctInvestidor, form.valorComissao);
+    if (form.proprietario === 'Investidor' && 'erro' in comissao) return toast.error(comissao.erro);
     // Uma viatura nova não tem ficha: só pode nascer em preparação e é lá que se
     // preenchem as características exigidas para a disponibilizar.
     if (faltamParaEstado({ combustivel: form.combustivel, combustivel_principal: form.combustivelPrincipal, combustivel_secundario: form.combustivelSecundario, plug_in: plugInAplicavel && form.plugIn !== '' ? form.plugIn === 'Sim' : null }, form.estado).length) {
@@ -140,7 +142,8 @@ export function NovaViaturaDialog({
         kms_atuais: form.kms || null,
         proprietario: isInvestidor ? (investidor ? investidor.nome : null) : 'VIANTA',
         investidor_id: investidor ? investidor.id : null,
-        pct_investidor: isInvestidor ? (form.pctInvestidor.trim() === '' ? null : toNum(form.pctInvestidor)) : null,
+        pct_investidor: isInvestidor && !('erro' in comissao) ? comissao.pct_investidor : null,
+        comissao_investidor_venda: isInvestidor && !('erro' in comissao) ? comissao.comissao_investidor_venda : null,
         tipo_gestao: form.gestao || null,
         estado: form.estado || null,
         preco_venda: form.precoVenda || null,
@@ -339,14 +342,14 @@ export function NovaViaturaDialog({
               </Field>
             )}
             {form.proprietario === 'Investidor' && (
-              <Field label="Comissão do investidor (% da margem bruta s/ IVA)" className="sm:col-span-2" required>
-                <Input
-                  inputMode="decimal"
-                  placeholder="ex.: 30"
-                  value={form.pctInvestidor}
-                  onChange={(e) => set('pctInvestidor', e.target.value)}
-                />
-              </Field>
+              <ComissaoInvestidorCampo
+                tipo={form.tipoComissao}
+                pct={form.pctInvestidor}
+                valor={form.valorComissao}
+                onTipo={(t) => set('tipoComissao', t)}
+                onPct={(v) => set('pctInvestidor', v)}
+                onValor={(v) => set('valorComissao', v)}
+              />
             )}
             <Field label="Tipo Gestão">
               <NativeSelect value={form.gestao} onChange={(e) => set('gestao', e.target.value)}>

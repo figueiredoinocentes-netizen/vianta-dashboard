@@ -155,8 +155,10 @@ export function MargensFrota({ carros }: { carros: Carro[] }) {
                     {r.faltaPct && (
                       <div className="text-[10px] font-normal text-amber-500">falta % investidor</div>
                     )}
-                    {r.investidor && r.pctInvestidor != null && (
-                      <div className="text-[10px] font-normal text-muted-foreground">após {r.pctInvestidor}% investidor</div>
+                    {r.investidor && (r.pctInvestidor != null || r.comissaoFixa != null || r.comissaoRegistada) && (
+                      <div className="text-[10px] font-normal text-muted-foreground">
+                        após {r.comissaoRegistada || r.comissaoFixa != null ? `${eur(r.comissaoInvestidor)}` : `${r.pctInvestidor}%`} investidor
+                      </div>
                     )}
                     {c.tipo_gestao === 'Venda' && !r.vendido && (
                       <div className="text-[10px] font-normal text-muted-foreground">prevista</div>

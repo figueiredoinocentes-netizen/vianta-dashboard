@@ -107,9 +107,12 @@ function MargemViatura({ r }: { r: ReturnType<typeof resumoCarro> }) {
             <span>Resultado s/ IVA (antes da comissão)</span>
             <span>{r.faltaCompra ? '—' : eur(r.margemBruta)}</span>
           </div>
-          {r.pctInvestidor != null && (
+          {(r.pctInvestidor != null || r.comissaoFixa != null || r.comissaoRegistada) && (
             <div className="flex justify-between text-xs">
-              <span>Comissão do investidor ({r.pctInvestidor}%)</span>
+              <span>
+                Comissão do investidor (
+                {r.comissaoRegistada ? 'registada no Financeiro' : r.comissaoFixa != null ? 'valor fixo' : `${r.pctInvestidor}%`})
+              </span>
               <span>− {eur(r.comissaoInvestidor)}</span>
             </div>
           )}

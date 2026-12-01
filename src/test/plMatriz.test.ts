@@ -132,3 +132,12 @@ describe('comissão do investidor registada no Financeiro', () => {
     expect(r.linhas.custo_vendas.Stand).toBe(7000);
   });
 });
+
+describe('comissão do investidor em valor fixo no P&L', () => {
+  it('sem % mas com valor fixo: não entra no aviso e usa o valor', () => {
+    const cs = [{ id: 1, tipo_gestao: 'Venda', preco_compra: '7000', investidor_id: 5, proprietario: 'X', pct_investidor: null, comissao_investidor_venda: 800 }] as unknown as Carro[];
+    const r = calcularMatriz([mov({ tipo: 'Venda', carro_id: 1, valor: 12300, valor_sem_iva: 10000, centro_custo: 'Stand' })], cs, todos);
+    expect(r.semPctInvestidor).toEqual([]);
+    expect(r.linhas.comissoes_investidores.Stand).toBe(800);
+  });
+});
