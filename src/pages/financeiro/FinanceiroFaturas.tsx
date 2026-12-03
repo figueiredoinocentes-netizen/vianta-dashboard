@@ -226,9 +226,9 @@ export default function FinanceiroFaturas() {
                 return (
                   <TableRow
                     key={m.id}
-                    className={eVendaViatura(m) ? '' : 'cursor-pointer'}
-                    onClick={() => !eVendaViatura(m) && abrir(m)}
-                    title={eVendaViatura(m) ? 'Venda de viatura: edita-se na ficha da viatura (aba Custos) e valida-se no quadro Vendas de viaturas' : undefined}
+                    className="cursor-pointer"
+                    onClick={() => abrir(m)}
+                    title={eVendaViatura(m) ? 'Venda de viatura: a validação faz-se no quadro Vendas de viaturas' : undefined}
                   >
                     <TableCell className="font-medium">{m.n_documento || '—'}</TableCell>
                     <TableCell className="whitespace-nowrap">{dataPt(m.data)}</TableCell>

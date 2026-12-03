@@ -82,6 +82,10 @@ export function FaturaDialog({
     }
   }, [open, mov]);
 
+  // Receita (venda de viatura ou fatura emitida SAF-T): valores positivos e natureza opcional.
+  const receita = !!mov && (mov.tipo === 'Venda' || toNum(mov.valor) > 0);
+  const sinal = receita ? 1 : -1;
+
   // Linhas antigas só com o total c/ IVA registado.
   const soTotal = !!mov && (mov.valor_sem_iva == null || mov.valor_sem_iva === '') && toNum(mov.valor) !== 0;
   const s = form.semIva.trim() ? Math.abs(toNum(form.semIva)) : null;
@@ -96,21 +100,21 @@ export function FaturaDialog({
     e.preventDefault();
     if (!mov && s == null) return toast.error('Indique o valor s/ IVA.');
     if (!form.centro_custo) return toast.error('Escolha o centro de custo.');
-    if (!form.categoria.trim()) return toast.error('Indique a natureza do custo.');
+    if (!receita && !form.categoria.trim()) return toast.error('Indique a natureza do custo.');
 
     const campos: Record<string, unknown> = {
       n_documento: form.n_documento.trim() || null,
       data: form.data || null,
       descricao: form.descricao.trim() || null,
       centro_custo: form.centro_custo,
-      categoria: form.categoria.trim(),
+      categoria: form.categoria.trim() || null,
       contraparte: form.contraparte.trim() || null,
       carro_id: form.carro_id ? Number(form.carro_id) : null,
     };
     if (s != null) {
-      campos.valor_sem_iva = -s;
-      campos.iva = i == null ? null : -round2(i);
-      campos.valor = -(total ?? s);
+      campos.valor_sem_iva = sinal * s;
+      campos.iva = i == null ? null : sinal * round2(i);
+      campos.valor = sinal * (total ?? s);
     }
 
     setSaving(true);
@@ -161,7 +165,7 @@ export function FaturaDialog({
         aria-describedby={undefined}
       >
         <DialogHeader>
-          <DialogTitle>{mov ? 'Editar fatura de custo' : 'Nova fatura de custo'}</DialogTitle>
+          <DialogTitle>{receita ? 'Editar fatura de venda' : mov ? 'Editar fatura de custo' : 'Nova fatura de custo'}</DialogTitle>
         </DialogHeader>
         <div className={preview ? 'grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]' : ''}>
         <form onSubmit={onSubmit}>
@@ -199,7 +203,7 @@ export function FaturaDialog({
                 ))}
               </NativeSelect>
             </Field>
-            <Field label="Natureza do custo" required>
+            <Field label={receita ? 'Natureza' : 'Natureza do custo'} required={!receita}>
               <Input
                 list="naturezas-custo"
                 value={form.categoria}
@@ -212,7 +216,7 @@ export function FaturaDialog({
                 ))}
               </datalist>
             </Field>
-            <Field label="Fornecedor">
+            <Field label={receita ? 'Cliente' : 'Fornecedor'}>
               <Input value={form.contraparte} onChange={(e) => set('contraparte', e.target.value)} />
             </Field>
             <Field label="Viatura (opcional)">
