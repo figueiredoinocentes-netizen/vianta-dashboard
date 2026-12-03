@@ -165,3 +165,10 @@ comment on view public.vendas_margem is
   'Comissão do investidor na venda: registada no Financeiro, senão valor fixo da ficha, senão % de (venda − compra − custos), '
   'sem a comissão do financiamento, que fica toda para a Vianta. '
   'margem_bruta null quando falta o preço de compra ou a comissão do investidor (motivo em margem_falta).';
+
+-- ─────────────────────────────────────────────────────────────
+-- 4. financeiro.tipo: aceitar 'Receita' (comissão do financiamento e outras receitas avulsas)
+-- ─────────────────────────────────────────────────────────────
+alter table public.financeiro drop constraint if exists financeiro_tipo_check;
+alter table public.financeiro add constraint financeiro_tipo_check
+  check (tipo in ('Compra', 'Venda', 'Receita_Aluguer', 'Receita_Slot', 'Despesa', 'Custo', 'Repasse', 'Caucao', 'Receita'));
