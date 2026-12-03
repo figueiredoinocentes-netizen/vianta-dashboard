@@ -128,11 +128,16 @@ export function RegistarVenda({ carro, onFechar }: { carro: Carro; onFechar: () 
           <Input inputMode="decimal" value={total} onChange={(e) => setTotal(e.target.value)} />
         </Field>
         <Field label="IVA da venda">
-          <NativeSelect value={iva} onChange={(e) => setIva(e.target.value)}>
-            <option value="">— escolher —</option>
-            <option value="23">23%</option>
-            <option value="0">0%</option>
-          </NativeSelect>
+          {ivaIni != null ? (
+            // A taxa definida na ficha comercial é a da venda: não se volta a pedir.
+            <Input value={`${ivaIni}% (ficha comercial)`} disabled />
+          ) : (
+            <NativeSelect value={iva} onChange={(e) => setIva(e.target.value)}>
+              <option value="">— escolher —</option>
+              <option value="23">23%</option>
+              <option value="0">0%</option>
+            </NativeSelect>
+          )}
           {semIva != null && t > 0 && <p className="mt-1 text-[11px] text-muted-foreground">s/ IVA: {eur(semIva)}</p>}
         </Field>
       </div>
