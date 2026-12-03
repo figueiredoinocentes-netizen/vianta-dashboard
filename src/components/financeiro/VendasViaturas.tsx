@@ -36,7 +36,7 @@ const numeroDe = (x: Movimento) =>
   x.n_documento || (x.descricao || '').split(' - ')[0].trim() || (x.ficheiro_nome || '').replace(/\.[a-z0-9]+$/i, '');
 
 /** Formulário de validação: associa a fatura de venda ao movimento provisório e fecha-o. */
-function Validar({ m, movs, onFechar }: { m: Movimento; movs: Movimento[]; onFechar: () => void }) {
+export function Validar({ m, movs, onFechar }: { m: Movimento; movs: Movimento[]; onFechar: () => void }) {
   const refresh = useRefreshOperacoes();
   const [num, setNum] = useState(m.n_documento || '');
   const [total, setTotal] = useState(String(m.valor ?? ''));
