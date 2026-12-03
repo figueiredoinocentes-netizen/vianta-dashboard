@@ -273,7 +273,7 @@ export function calcularMatriz(
         valor: resumo.comissaoInvestidor,
         nota: fixa != null
           ? `Estimativa (ainda não registada): valor fixo da ficha · ${mat}${proprietario ? ` · ${proprietario}` : ''}`
-          : `Estimativa (ainda não registada): ${pct}% de ${resumo.margemBruta.toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} € de margem · ${mat}${proprietario ? ` · ${proprietario}` : ''}`,
+          : `Estimativa (ainda não registada): ${pct}% de ${resumo.margemBase.toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} € de margem · ${mat}${proprietario ? ` · ${proprietario}` : ''}`,
         carro,
       });
   }
