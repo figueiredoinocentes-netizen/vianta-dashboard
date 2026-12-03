@@ -14,6 +14,7 @@ import { eur } from '@/lib/operacoes/custos';
 import type { Movimento } from '@/lib/operacoes/types';
 import { CENTROS_CUSTO, eCusto, mesDe, naturezasSugeridas, nomeMes, valorSemIva } from '@/lib/financeiro';
 import { cn } from '@/lib/utils';
+import { eReceitaSaft } from '@/lib/plMatriz';
 
 const SEM_CENTRO = '__sem__';
 
@@ -23,7 +24,10 @@ const TIPOS: [TipoFiltro, string][] = [
   ['vendas', 'Vendas'],
   ['todos', 'Todos'],
 ];
-const eVenda = (m: Movimento) => m.tipo === 'Venda';
+/** Venda de viatura (tipo 'Venda'): edita-se na ficha da viatura. */
+const eVendaViatura = (m: Movimento) => m.tipo === 'Venda';
+/** Receita: venda de viatura ou fatura emitida (SAF-T, ex.: serviços do Turismo). */
+const eVenda = (m: Movimento) => eVendaViatura(m) || eReceitaSaft(m);
 
 const dataPt = (d: string | null) => (d ? d.slice(0, 10).split('-').reverse().join('/') : '');
 
@@ -49,7 +53,7 @@ export default function FinanceiroFaturas() {
     [movs],
   );
   const naturezas = useMemo(() => naturezasSugeridas(movs), [movs]);
-  // Vendas de viaturas (receitas, tipo 'Venda'): mostradas no filtro Vendas / Todos.
+  // Receitas (vendas de viaturas e faturas emitidas SAF-T): mostradas no filtro Vendas / Todos.
   const vendas = useMemo(
     () => movs.filter(eVenda).sort((a, b) => (b.data || '').localeCompare(a.data || '') || b.id - a.id),
     [movs],
@@ -222,15 +226,18 @@ export default function FinanceiroFaturas() {
                 return (
                   <TableRow
                     key={m.id}
-                    className={eVenda(m) ? '' : 'cursor-pointer'}
-                    onClick={() => !eVenda(m) && abrir(m)}
-                    title={eVenda(m) ? 'Venda de viatura: edita-se na ficha da viatura (aba Custos) e valida-se no quadro Vendas de viaturas' : undefined}
+                    className={eVendaViatura(m) ? '' : 'cursor-pointer'}
+                    onClick={() => !eVendaViatura(m) && abrir(m)}
+                    title={eVendaViatura(m) ? 'Venda de viatura: edita-se na ficha da viatura (aba Custos) e valida-se no quadro Vendas de viaturas' : undefined}
                   >
                     <TableCell className="font-medium">{m.n_documento || '—'}</TableCell>
                     <TableCell className="whitespace-nowrap">{dataPt(m.data)}</TableCell>
                     <TableCell>
                       {m.descricao || ''}
-                      {eVenda(m) && (
+                      {eReceitaSaft(m) && (
+                        <span className="ml-1 rounded bg-emerald-500/15 px-1 text-[10px] text-emerald-500">fatura emitida</span>
+                      )}
+                      {eVendaViatura(m) && (
                         <span
                           className={cn(
                             'ml-1 rounded px-1 text-[10px]',
@@ -252,7 +259,7 @@ export default function FinanceiroFaturas() {
                     <TableCell>
                       {m.centro_custo || <span className="text-xs text-amber-500">por atribuir</span>}
                     </TableCell>
-                    <TableCell>{m.categoria || ''}</TableCell>
+                    <TableCell>{eReceitaSaft(m) ? '' : m.categoria || ''}</TableCell>
                     <TableCell>{m.contraparte || ''}</TableCell>
                     <TableCell className="whitespace-nowrap">{carro?.matricula || ''}</TableCell>
                     <TableCell onClick={(e) => e.stopPropagation()}>
