@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { EmptyState, ErrorBox, NativeSelect, hideCols } from '@/components/operacoes/shared';
 import { FaturaDialog } from '@/components/financeiro/FaturaDialog';
+import { MovimentoVendaDialog } from '@/components/financeiro/MovimentoVendaDialog';
 import { VendasViaturas } from '@/components/financeiro/VendasViaturas';
 import { FaturaThumb, FaturaViewer } from '@/components/financeiro/FaturaPreview';
 import { useCarros, useFinanceiro, useRefreshOperacoes } from '@/hooks/useOperacoes';
@@ -43,6 +44,7 @@ export default function FinanceiroFaturas() {
   const [mes, setMes] = useState('');
   const [dialog, setDialog] = useState<{ open: boolean; mov: Movimento | null }>({ open: false, mov: null });
   const [ver, setVer] = useState<Movimento | null>(null);
+  const [venda, setVenda] = useState<Movimento | null>(null);
 
   const carroPorId = useMemo(() => new Map(carros.map((c) => [c.id, c])), [carros]);
   const custos = useMemo(
@@ -227,8 +229,7 @@ export default function FinanceiroFaturas() {
                   <TableRow
                     key={m.id}
                     className="cursor-pointer"
-                    onClick={() => abrir(m)}
-                    title={eVendaViatura(m) ? 'Venda de viatura: a validação faz-se no quadro Vendas de viaturas' : undefined}
+                    onClick={() => (eVenda(m) ? setVenda(m) : abrir(m))}
                   >
                     <TableCell className="font-medium">{m.n_documento || '—'}</TableCell>
                     <TableCell className="whitespace-nowrap">{dataPt(m.data)}</TableCell>
@@ -306,6 +307,15 @@ export default function FinanceiroFaturas() {
         nome={ver?.ficheiro_nome}
         titulo={ver ? [ver.contraparte, ver.n_documento].filter(Boolean).join(' · ') : undefined}
         onClose={() => setVer(null)}
+      />
+      <MovimentoVendaDialog
+        mov={venda}
+        carros={carros}
+        onOpenChange={(open) => !open && setVenda(null)}
+        onEditar={(m) => {
+          setVenda(null);
+          abrir(m);
+        }}
       />
       <FaturaDialog
         open={dialog.open}
