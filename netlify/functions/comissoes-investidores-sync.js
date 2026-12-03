@@ -26,7 +26,10 @@ export function margemViatura(carro, movs) {
   const custos = -movs
     .filter((m) => toNum(m.valor) < 0 && m.tipo !== 'Compra' && m.categoria !== NATUREZA)
     .reduce((a, m) => a + semIva(m), 0);
-  const receitas = movs.filter((m) => toNum(m.valor) > 0).reduce((a, m) => a + semIva(m), 0);
+  // A comissão do financiamento é só da Vianta: fica fora da base da comissão do investidor.
+  const receitas = movs
+    .filter((m) => toNum(m.valor) > 0 && m.categoria !== 'Comissão de financiamento')
+    .reduce((a, m) => a + semIva(m), 0);
   const faturasCompra = movs.filter((m) => m.tipo === 'Compra');
   const compra = faturasCompra.length
     ? faturasCompra.reduce((a, m) => a + Math.abs(semIva(m)), 0)

@@ -78,6 +78,34 @@ export interface Cliente {
   nome: string;
   email: string | null;
   telefone: string | null;
+  nif?: string | null;
+  morada?: string | null;
+  cc_numero?: string | null;
+  data_nascimento?: string | null;
+  ghl_contact_id?: string | null;
+  /** Pasta do cliente em AQUISIÇÃO/Vendas/Pedidos Financiamento (link ou ID do Drive). */
+  pasta_financiamento?: string | null;
+  /** Leitura da pasta pelo Hermes: pedido → em_curso → concluido | erro. */
+  extracao_estado?: 'pedido' | 'em_curso' | 'concluido' | 'erro' | null;
+  extracao_pedida_em?: string | null;
+  extracao_concluida_em?: string | null;
+  /** Proposta do Hermes, por confirmar no dashboard. */
+  extracao_resultado?: ExtracaoCliente | null;
+  extracao_erro?: string | null;
+}
+
+/** O que o Hermes leu da pasta de financiamento (campos em falta ficam de fora). */
+export interface ExtracaoCliente {
+  nome?: string;
+  nif?: string;
+  morada?: string;
+  cc_numero?: string;
+  data_nascimento?: string;
+  email?: string;
+  telefone?: string;
+  pasta_financiamento?: string;
+  /** Ficheiro de onde saiu cada campo. */
+  fontes?: Record<string, string>;
 }
 
 export interface ArmazemItem {
@@ -131,6 +159,8 @@ export interface Movimento {
   /** Vendas: 'provisorio' (registada no fecho do negócio) | 'validado' (fatura associada). */
   estado_validacao?: string | null;
   validado_em?: string | null;
+  /** Contrato (tabela `vendas`) a que o movimento pertence. */
+  venda_id?: number | null;
 }
 
 /** Dano, avaria ou aviso numa viatura, com fotos (tabela `ocorrencias`). */
@@ -203,4 +233,12 @@ export interface Contrato {
   registado_por: string | null;
   tipo_cliente: 'TVDE' | 'Investidor' | 'Particular' | null;
   motivo_saida: string | null;
+  cliente_id?: number | null;
+  /** Valor da fatura de venda c/ IVA (pode ser só o financiado). */
+  valor_faturado?: number | string | null;
+  /** Entrada inicial / outro valor (c/ IVA). Só registo. */
+  entrada_inicial?: number | string | null;
+  entrada_descricao?: string | null;
+  /** % da comissão do financiamento sobre o valor faturado c/ IVA. */
+  comissao_financiamento_pct?: number | string | null;
 }
