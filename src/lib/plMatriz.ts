@@ -82,7 +82,8 @@ const eArea = (c: string | null | undefined): c is Area => (AREAS as readonly st
 const anulada = (m: Movimento) => (m.descricao || '').startsWith('[ANULADA]');
 const eSaft = (m: Movimento) => (m.n_documento || '').startsWith('SAFT ');
 const eVendaViatura = (m: Movimento) => m.tipo === 'Venda' && !eSaft(m) && toNum(m.valor) > 0;
-const eReceitaSaft = (m: Movimento) => eSaft(m) && m.tipo !== 'Venda' && !anulada(m) && toNum(m.valor) > 0;
+/** Fatura emitida (linha SAF-T) que conta como receita. */
+export const eReceitaSaft = (m: Movimento) => eSaft(m) && m.tipo !== 'Venda' && !anulada(m) && toNum(m.valor) > 0;
 export const eReceita = (m: Movimento) => eReceitaSaft(m) || eVendaViatura(m);
 export const eGasto = (m: Movimento) =>
   !eSaft(m) && m.tipo !== 'Compra' && (toNum(m.valor) < 0 || (toNum(m.valor) === 0 && (m.tipo === 'Custo' || m.tipo === 'Despesa')));
