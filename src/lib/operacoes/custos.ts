@@ -71,6 +71,11 @@ export const NATUREZA_COMISSAO_INVESTIDOR = 'Comissão a investidores';
 /** Movimento de comissão do investidor: não é custo da viatura, é a parte do investidor na margem. */
 export const eComissaoInvestidor = (m: Movimento) => (m.categoria || '') === NATUREZA_COMISSAO_INVESTIDOR;
 
+/** Natureza do movimento da comissão do financiamento (receita da Vianta, % do valor faturado c/ IVA). */
+export const NATUREZA_COMISSAO_FINANCIAMENTO = 'Comissão de financiamento';
+/** Comissão do financiamento: receita só da Vianta, fora da base da comissão do investidor. */
+export const eComissaoFinanciamento = (m: Movimento) => (m.categoria || '') === NATUREZA_COMISSAO_FINANCIAMENTO;
+
 /** A viatura é de um investidor (não da Vianta). */
 export const temInvestidor = (carro: Carro) =>
   carro.investidor_id != null || (!!carro.proprietario && carro.proprietario !== 'VIANTA');
@@ -116,7 +121,13 @@ export function resumoCarro(carro: Carro, movs: Movimento[]) {
   const custos = -movs
     .filter((m) => toNum(m.valor) < 0 && m.tipo !== 'Compra' && !eComissaoInvestidor(m))
     .reduce((a, m) => a + semIva(m), 0);
-  const receitas = movs.filter((m) => toNum(m.valor) > 0).reduce((a, m) => a + semIva(m), 0);
+  // A comissão do financiamento é receita só da Vianta: soma-se no fim, fora da base do investidor.
+  const comissaoFinanciamento = movs
+    .filter((m) => toNum(m.valor) > 0 && eComissaoFinanciamento(m))
+    .reduce((a, m) => a + semIva(m), 0);
+  const receitas = movs
+    .filter((m) => toNum(m.valor) > 0 && !eComissaoFinanciamento(m))
+    .reduce((a, m) => a + semIva(m), 0);
   const compra = precoCompra(carro, movs);
   // Com a taxa de IVA escolhida na ficha usa o preço s/ IVA; sem ela, o preço da ficha tal como está.
   const venda = carro.tipo_gestao === 'Venda' ? precoVendaSemIva(carro) ?? toNum(carro.preco_venda) : 0;
@@ -124,7 +135,9 @@ export function resumoCarro(carro: Carro, movs: Movimento[]) {
   // Venda: com venda registada no Financeiro (tipo 'Venda') vale o registado; sem ela, o preço da ficha.
   const temVendaRegistada = movs.some((m) => m.tipo === 'Venda');
   const receitaVenda = temVendaRegistada ? receitas : venda ? Math.max(venda, receitas) : receitas;
-  const margemBruta = carro.tipo_gestao === 'Venda' ? receitaVenda - compra - custos : receitas - custos;
+  // Base da comissão do investidor: venda − compra − despesas (s/ IVA), sem a comissão do financiamento.
+  const margemBase = carro.tipo_gestao === 'Venda' ? receitaVenda - compra - custos : receitas - custos;
+  const margemBruta = margemBase + comissaoFinanciamento;
   // Viatura de investidor: a margem do carro é a parte da Vianta, depois da comissão do investidor.
   // Sem a % preenchida fica a margem bruta, assinalada com `faltaPct`.
   const investidor = temInvestidor(carro);
@@ -138,13 +151,11 @@ export function resumoCarro(carro: Carro, movs: Movimento[]) {
   const fixa = investidor && carro.tipo_gestao === 'Venda' ? comissaoFixaInvestidor(carro) : null;
   const comissaoValor = comissaoRegistada ?? fixa;
   const faltaPct = investidor && pct == null && comissaoValor == null;
-  const comissao = comissaoValor ?? (pct != null ? divisaoMargem(margemBruta, pct).investidor : 0);
+  const comissao = comissaoValor ?? (pct != null ? divisaoMargem(margemBase, pct).investidor : 0);
   const margem =
-    comissaoValor != null
-      ? Math.round((margemBruta - comissaoValor) * 100) / 100
-      : pct != null
-        ? divisaoMargem(margemBruta, pct).vianta
-        : margemBruta;
+    comissaoValor != null || pct != null
+      ? Math.round((margemBruta - comissao) * 100) / 100
+      : margemBruta;
   return {
     margemBruta,
     investidor,
@@ -160,6 +171,10 @@ export function resumoCarro(carro: Carro, movs: Movimento[]) {
     semMargem: faltaCompra || faltaPct,
     custos,
     receitas,
+    /** Comissão do financiamento (s/ IVA), já incluída em `margemBruta`. */
+    comissaoFinanciamento,
+    /** Margem antes da comissão do financiamento: base da % do investidor. */
+    margemBase,
     receita: carro.tipo_gestao === 'Venda' ? receitaVenda : receitas,
     compra,
     venda,

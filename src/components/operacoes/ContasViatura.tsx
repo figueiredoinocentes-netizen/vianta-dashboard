@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { useCentralWrites, useFinanceiro } from '@/hooks/useOperacoes';
+import { useCentralWrites, useFinanceiro, useVendasContratos } from '@/hooks/useOperacoes';
 import { NovoMovimento } from './NovoMovimento';
 import { RegistarVenda } from './RegistarVenda';
+import { DadosVenda } from './DadosVenda';
+import { contratoDaViatura } from '@/lib/operacoes/vendaDetalhes';
 import { eur, ivaVenda, precoCompraFatura, precoVendaSemIva, resumoCarro, toNum } from '@/lib/operacoes/custos';
 import type { Carro, Movimento } from '@/lib/operacoes/types';
 
@@ -101,12 +103,14 @@ function MargemViatura({ r }: { r: ReturnType<typeof resumoCarro> }) {
   const tom = (n: number) => (n < 0 ? 'text-destructive' : 'text-emerald-500');
   return (
     <section className="space-y-1 rounded-lg border border-border p-3">
+      {(r.investidor || r.comissaoFinanciamento !== 0) && (
+        <div className="flex items-baseline justify-between text-xs">
+          <span>Venda − compra − custos (s/ IVA)</span>
+          <span>{r.faltaCompra ? '—' : eur(r.margemBase)}</span>
+        </div>
+      )}
       {r.investidor && (
         <>
-          <div className="flex items-baseline justify-between text-xs">
-            <span>Resultado s/ IVA (antes da comissão)</span>
-            <span>{r.faltaCompra ? '—' : eur(r.margemBruta)}</span>
-          </div>
           {(r.pctInvestidor != null || r.comissaoFixa != null || r.comissaoRegistada) && (
             <div className="flex justify-between text-xs">
               <span>
@@ -118,12 +122,19 @@ function MargemViatura({ r }: { r: ReturnType<typeof resumoCarro> }) {
           )}
         </>
       )}
+      {r.comissaoFinanciamento !== 0 && (
+        <div className="flex justify-between text-xs">
+          <span>Comissão do financiamento (só Vianta)</span>
+          <span>+ {eur(r.comissaoFinanciamento)}</span>
+        </div>
+      )}
       <div className="flex items-baseline justify-between border-t border-border pt-1 text-sm font-semibold">
         <span>Margem bruta (Vianta, s/ IVA)</span>
         {r.semMargem ? <span className="text-amber-500">—</span> : <span className={tom(r.margem)}>{eur(r.margem)}</span>}
       </div>
       <div className="text-[11px] text-muted-foreground">
-        Venda − compra − custos{r.investidor ? ' − comissão do investidor' : ''}, tudo s/ IVA.
+        Venda − compra − custos{r.investidor ? ' − comissão do investidor (sobre venda − compra − custos)' : ''}
+        {r.comissaoFinanciamento !== 0 ? ' + comissão do financiamento' : ''}, tudo s/ IVA.
       </div>
       {r.faltaCompra && (
         <p className="text-[11px] text-amber-500">
@@ -146,12 +157,14 @@ function MargemViatura({ r }: { r: ReturnType<typeof resumoCarro> }) {
  */
 export function ContasViatura({ carro }: { carro: Carro }) {
   const { data: movs = [], isLoading } = useFinanceiro();
+  const { data: contratos = [] } = useVendasContratos();
   const { create } = useCentralWrites('financeiro');
   const [aRegistar, setARegistar] = useState(false);
   const [aVender, setAVender] = useState(false);
   if (isLoading) return <p className="py-6 text-sm text-muted-foreground">A carregar contas…</p>;
 
   const ms = movs.filter((m) => m.carro_id === carro.id);
+  const contrato = contratoDaViatura(contratos, carro);
   const faturasCompra = ms.filter((m) => m.tipo === 'Compra');
   const faturasVenda = ms.filter((m) => m.tipo === 'Venda');
   const custos = ms.filter((m) => toNum(m.valor) < 0 && m.tipo !== 'Compra');
@@ -212,6 +225,8 @@ export function ContasViatura({ carro }: { carro: Carro }) {
           Viatura à consignação: a regra de margem para estes casos ainda está por definir.
         </p>
       )}
+
+      {contrato && <DadosVenda carro={carro} contrato={contrato} movs={ms} />}
 
       {!faturasVenda.length && (carro.tipo_gestao || '').includes('Venda') && (
         aVender ? (
