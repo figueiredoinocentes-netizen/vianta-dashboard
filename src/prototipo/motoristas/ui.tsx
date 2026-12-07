@@ -12,7 +12,7 @@ export function BannerPrototipo() {
       <div>
         <b>Protótipo para validação.</b> Dados fictícios, nada é gravado. Serve para confirmar que todas as funcionalidades
         do Frota360 de que precisamos estão cobertas antes de implementar.{' '}
-        <Link to="/operacoes/cobertura" className="underline">Ver cobertura</Link>
+        <Link to="/admin/cobertura" className="underline">Ver cobertura</Link>
       </div>
     </div>
   );

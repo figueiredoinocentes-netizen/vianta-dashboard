@@ -15,13 +15,13 @@ export default function Visao() {
   const importPend = IMPORTACOES.filter((i) => i.estado !== 'Importado');
 
   const passos = [
-    { feito: importPend.length === 0, txt: 'Importar ganhos Uber/Bolt, PRIO, PRIO.E, Via Verde e Turismo', link: '/operacoes/importacoes', det: importPend.length ? `${importPend.length} por resolver` : 'tudo importado' },
-    { feito: false, txt: 'Associar linhas sem motorista e conciliar faturas dos fornecedores', link: '/operacoes/importacoes', det: '3 linhas por associar' },
-    { feito: false, txt: 'Aprovar ou rejeitar pedidos dos motoristas', link: '/operacoes/lancamentos', det: `${pedidos} pendentes` },
-    { feito: false, txt: 'Rever extratos (negativos, défices, valores fora do normal)', link: '/operacoes/pagamentos', det: `${negativos.length} negativos` },
-    { feito: false, txt: 'Gerar ficheiro SEPA e marcar pagamentos', link: '/operacoes/pagamentos', det: eur(aPagar) },
-    { feito: false, txt: 'Pagar repasses aos investidores', link: '/operacoes/repasses', det: eur(proprietarios) },
-    { feito: false, txt: 'Fechar a semana (bloqueia alterações e envia extratos)', link: '/operacoes/pagamentos', det: '' },
+    { feito: importPend.length === 0, txt: 'Importar ganhos Uber/Bolt, PRIO, PRIO.E, Via Verde e Turismo', link: '/motoristas/importacoes', det: importPend.length ? `${importPend.length} por resolver` : 'tudo importado' },
+    { feito: false, txt: 'Associar linhas sem motorista e conciliar faturas dos fornecedores', link: '/motoristas/importacoes', det: '3 linhas por associar' },
+    { feito: false, txt: 'Aprovar ou rejeitar pedidos dos motoristas', link: '/motoristas/pedidos', det: `${pedidos} pendentes` },
+    { feito: false, txt: 'Rever extratos (negativos, défices, valores fora do normal)', link: '/motoristas/pagamentos', det: `${negativos.length} negativos` },
+    { feito: false, txt: 'Gerar ficheiro SEPA e marcar pagamentos', link: '/motoristas/pagamentos', det: eur(aPagar) },
+    { feito: false, txt: 'Pagar repasses aos investidores', link: '/investidores/repasses', det: eur(proprietarios) },
+    { feito: false, txt: 'Fechar a semana (bloqueia alterações e envia extratos)', link: '/motoristas/pagamentos', det: '' },
   ];
 
   return (
@@ -34,7 +34,7 @@ export default function Visao() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Kpi rotulo="Motoristas ativos" valor={motoristas.length} detalhe={`${ambos} fazem TVDE e Turismo`} />
         <Kpi rotulo="A pagar a motoristas" valor={eur(aPagar)} detalhe="TVDE + Turismo + acertos" />
-        <Kpi rotulo="Repasses a proprietários" valor={eur(proprietarios)} />
+        <Kpi rotulo="Repasses a investidores" valor={eur(proprietarios)} />
         <Kpi rotulo="Saldos negativos" valor={negativos.length} tom={negativos.length ? 'mau' : undefined} detalhe={negativos.map((c) => c.pessoa.nome).join(', ') || '—'} />
         <Kpi rotulo="Pedidos por aprovar" valor={pedidos} tom={pedidos ? 'aviso' : undefined} detalhe="reembolsos, despesas, financiamentos" />
       </div>
@@ -89,10 +89,10 @@ export function ResumoSemanaOperacoes() {
   const pedidos = LANCAMENTOS.filter((l) => l.estado === 'Pedido do motorista').length + FINANCIAMENTOS.filter((f) => f.estado === 'Pedido').length;
   const docs = PESSOAS.reduce((a, p) => a + p.documentos.filter((d) => d.estado !== 'OK').length, 0);
   const cartoes = [
-    { r: 'A pagar a motoristas', v: eur(aPagar), d: `${negativos} saldos negativos`, to: '/operacoes/pagamentos' },
-    { r: 'Pedidos por aprovar', v: String(pedidos), d: 'reembolsos, despesas, financiamentos', to: '/operacoes/lancamentos' },
-    { r: 'Documentos por resolver', v: String(docs), d: 'expirados, a expirar, em falta', to: '/operacoes/documentos' },
-    { r: 'Repasses a investidores', v: eur(repasses), d: 'esta semana', to: '/operacoes/repasses' },
+    { r: 'A pagar a motoristas', v: eur(aPagar), d: `${negativos} saldos negativos`, to: '/motoristas/pagamentos' },
+    { r: 'Pedidos por aprovar', v: String(pedidos), d: 'reembolsos, despesas, financiamentos', to: '/motoristas/pedidos' },
+    { r: 'Documentos por resolver', v: String(docs), d: 'expirados, a expirar, em falta', to: '/motoristas/documentos' },
+    { r: 'Repasses a investidores', v: eur(repasses), d: 'esta semana', to: '/investidores/repasses' },
   ];
   return (
     <div className="mb-5">

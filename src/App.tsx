@@ -23,7 +23,9 @@ import OpsArmazem from "./pages/operacoes/OpsArmazem";
 import OpsInvestidores from "./pages/operacoes/OpsInvestidores";
 import FinanceiroFaturas from "./pages/financeiro/FinanceiroFaturas";
 import FinanceiroPL from "./pages/financeiro/FinanceiroPL";
-import { MotoristasLayout, PrototipoSolto } from "./prototipo/motoristas/ui";
+import { PrototipoSolto } from "./prototipo/motoristas/ui";
+import MRegras from "./prototipo/motoristas/Regras";
+import { Inicio as PInicio, Acessos as PAcessos, Organograma as POrganograma, Colaboradores as PColaboradores, PorConstruir as PPorConstruir } from "./prototipo/Modulos";
 import MVisao from "./prototipo/motoristas/Visao";
 import MPessoas from "./prototipo/motoristas/Pessoas";
 import MSemana from "./prototipo/motoristas/Semana";
@@ -61,22 +63,28 @@ const App = () => (
             <Route path="checkin" element={<OpsCheckin />} />
             <Route path="armazem" element={<OpsArmazem />} />
             <Route path="investidores" element={<OpsInvestidores />} />
-            <Route element={<MotoristasLayout />}>
-              <Route path="semana" element={<MVisao />} />
-              <Route path="pagamentos" element={<MSemana />} />
-              <Route path="motoristas" element={<MPessoas />} />
-              <Route path="importacoes" element={<MImportacoes />} />
-              <Route path="lancamentos" element={<MLancamentos />} />
-              <Route path="turismo" element={<MTurismo />} />
-              <Route path="documentos" element={<MDocumentos />} />
-              <Route path="repasses" element={<MProprietarios />} />
-              <Route path="cobertura" element={<MCobertura />} />
-            </Route>
           </Route>
           <Route path="/financeiro" element={<FinanceiroFaturas />} />
           <Route path="/financeiro/pl" element={<FinanceiroPL />} />
-          <Route path="/portal-motorista" element={<PrototipoSolto />}>
-            <Route index element={<MPortal />} />
+          <Route element={<PrototipoSolto />}>
+            <Route path="/inicio" element={<PInicio />} />
+            <Route path="/portal-motorista" element={<MPortal />} />
+            <Route path="/motoristas/semana" element={<MVisao />} />
+            <Route path="/motoristas/pagamentos" element={<MSemana />} />
+            <Route path="/motoristas/importacoes" element={<MImportacoes />} />
+            <Route path="/motoristas/pedidos" element={<MLancamentos />} />
+            <Route path="/motoristas/clientes" element={<MPessoas />} />
+            <Route path="/motoristas/documentos" element={<MDocumentos />} />
+            <Route path="/motoristas/regras" element={<MRegras />} />
+            <Route path="/turismo/servicos" element={<MTurismo />} />
+            <Route path="/turismo/parceiros" element={<PPorConstruir titulo="Parceiros de Turismo" texto="Hotéis, agências e colégios, com preços e comissões. Hoje vivem na app de transfers (sheet DB Transfers); passam a fichas de contacto com o papel Parceiro." />} />
+            <Route path="/investidores/repasses" element={<MProprietarios />} />
+            <Route path="/comercial/compradores" element={<PPorConstruir titulo="Compradores" texto="Clientes do Stand que compraram viatura. Mesma ficha de contacto do motorista: quem compra para fazer TVDE passa também a cliente motorista." />} />
+            <Route path="/financeiro/fornecedores" element={<PPorConstruir titulo="Fornecedores" texto="Fichas de fornecedores (oficinas, PRIO, Via Verde, seguradoras), ligadas às faturas de custos que já existem em Movimentos." />} />
+            <Route path="/rh/colaboradores" element={<PColaboradores />} />
+            <Route path="/rh/organograma" element={<POrganograma />} />
+            <Route path="/admin/acessos" element={<PAcessos />} />
+            <Route path="/admin/cobertura" element={<MCobertura />} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>

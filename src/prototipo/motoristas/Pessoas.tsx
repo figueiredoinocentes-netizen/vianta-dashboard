@@ -139,7 +139,7 @@ export default function Pessoas() {
 
   return (
     <div>
-      <Cabecalho titulo="Motoristas" sub="Uma ficha por pessoa, com os papéis que tem: motorista TVDE (aluguer ou slot), motorista de Turismo, investidor. A mesma pessoa pode ter vários.">
+      <Cabecalho titulo="Clientes motoristas" sub="Clientes TVDE (aluguer e slot), motoristas de Turismo e investidores na mesma ficha de contacto: uma pessoa pode ter vários papéis.">
         <Button size="sm"><Plus className="mr-1.5 h-4 w-4" />Nova pessoa</Button>
       </Cabecalho>
       <Caixa

@@ -24,8 +24,6 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import type { PipelineStageConfig, SourceMapping } from '@/types/dashboard';
 import SalesPlaybooksSection from '@/components/configuracoes/SalesPlaybooksSection';
-import RegrasMotoristas from '@/prototipo/motoristas/Regras';
-import { BannerPrototipo } from '@/prototipo/motoristas/ui';
 
 const PIPELINES = ['Aluguer', 'Compra', 'Slot'];
 
@@ -757,16 +755,15 @@ export default function Configuracoes() {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-display font-bold text-foreground">Configurações</h1>
-          <p className="text-sm text-muted-foreground">Regras de qualificação, funil visual, fontes e regras de motoristas</p>
+          <p className="text-sm text-muted-foreground">Regras de qualificação, funil visual e fontes</p>
         </div>
 
-        <Tabs defaultValue={new URLSearchParams(window.location.search).get('tab') || 'qualificacao'} className="w-full">
+        <Tabs defaultValue="qualificacao" className="w-full">
           <TabsList className="mb-4 w-full justify-start overflow-x-auto">
             <TabsTrigger value="qualificacao">Regras de qualificação</TabsTrigger>
             <TabsTrigger value="funil">Funil visual</TabsTrigger>
             <TabsTrigger value="fontes">Mapeamento de fontes</TabsTrigger>
             <TabsTrigger value="sops">SOPs comerciais</TabsTrigger>
-            <TabsTrigger value="motoristas">Motoristas e pagamentos</TabsTrigger>
           </TabsList>
 
           <TabsContent value="qualificacao">
@@ -780,10 +777,6 @@ export default function Configuracoes() {
           </TabsContent>
           <TabsContent value="sops">
             <SalesPlaybooksSection />
-          </TabsContent>
-          <TabsContent value="motoristas">
-            <BannerPrototipo />
-            <RegrasMotoristas />
           </TabsContent>
         </Tabs>
       </div>

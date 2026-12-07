@@ -23,7 +23,7 @@ const Num = ({ v, suf }: { v: string; suf: string }) => (
 export default function Regras() {
   return (
     <div>
-      <Cabecalho titulo="Motoristas e pagamentos" sub="Valores padrão aplicados a cada novo contrato. Cada ficha pode ter exceções; nada aqui é retroativo." />
+      <Cabecalho titulo="Taxas e regras" sub="Valores padrão aplicados a cada novo contrato. Cada ficha pode ter exceções; nada aqui é retroativo." />
       <div className="grid gap-5 lg:grid-cols-2">
         <Caixa titulo="Taxas padrão">
           <Linha r="Aluguer semanal padrão" d="Valor por viatura vem da ficha da viatura"><Num v="—" suf="€" /></Linha>
