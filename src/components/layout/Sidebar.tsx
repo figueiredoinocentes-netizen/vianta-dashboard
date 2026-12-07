@@ -20,6 +20,15 @@ import {
   Bot,
   FileText,
   PanelLeftClose,
+  Users,
+  CalendarCheck,
+  Upload,
+  ListChecks,
+  Plane,
+  FolderOpen,
+  SlidersHorizontal,
+  Smartphone,
+  Grid3x3,
 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
@@ -51,6 +60,20 @@ const financeiroItems = [
   { to: '/financeiro/pl', label: 'P&L', icon: ChartNoAxesCombined },
 ];
 
+const motoristasItems = [
+  { to: '/motoristas', label: 'Visão da semana', icon: Gauge, end: true },
+  { to: '/motoristas/semana', label: 'Pagamentos', icon: CalendarCheck },
+  { to: '/motoristas/pessoas', label: 'Pessoas', icon: Users },
+  { to: '/motoristas/importacoes', label: 'Importações', icon: Upload },
+  { to: '/motoristas/lancamentos', label: 'Lançamentos e pedidos', icon: ListChecks },
+  { to: '/motoristas/proprietarios', label: 'Proprietários', icon: Handshake },
+  { to: '/motoristas/turismo', label: 'Turismo', icon: Plane },
+  { to: '/motoristas/documentos', label: 'Documentos', icon: FolderOpen },
+  { to: '/motoristas/regras', label: 'Regras', icon: SlidersHorizontal },
+  { to: '/motoristas/portal', label: 'Portal do motorista', icon: Smartphone },
+  { to: '/motoristas/cobertura', label: 'Cobertura Frota360', icon: Grid3x3 },
+];
+
 const settingsItem = { to: '/configuracoes', label: 'Configurações', icon: Settings };
 const aiosItem = { to: '/aios', label: 'AI OS', icon: Bot };
 
@@ -78,7 +101,8 @@ const Sidebar = ({ aberto = false, onFechar, recolhido = false, onRecolher }: Si
 
   const emOperacoes = location.pathname.startsWith('/operacoes');
   const emFinanceiro = location.pathname.startsWith('/financeiro');
-  const items = emOperacoes ? operacoesItems : emFinanceiro ? financeiroItems : aquisicaoItems;
+  const emMotoristas = location.pathname.startsWith('/motoristas');
+  const items = emOperacoes ? operacoesItems : emFinanceiro ? financeiroItems : emMotoristas ? motoristasItems : aquisicaoItems;
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
@@ -112,7 +136,7 @@ const Sidebar = ({ aberto = false, onFechar, recolhido = false, onRecolher }: Si
         <div className="min-w-0 flex-1">
           <h1 className="font-display font-bold text-sm text-foreground">Vianta</h1>
           <p className="text-[10px] text-muted-foreground">
-            {emOperacoes ? 'Central · Gestão de Frota' : emFinanceiro ? 'Financeiro · Custos' : 'Marketing & Comercial'}
+            {emOperacoes ? 'Central · Gestão de Frota' : emFinanceiro ? 'Financeiro · Custos' : emMotoristas ? 'Motoristas · Protótipo' : 'Marketing & Comercial'}
           </p>
         </div>
         {onRecolher && (
@@ -132,15 +156,16 @@ const Sidebar = ({ aberto = false, onFechar, recolhido = false, onRecolher }: Si
       <div className="px-3 pt-3">
         <div className="flex gap-1 rounded-lg bg-white/5 p-1">
           {[
-            { to: '/', label: 'Vendas', active: !emOperacoes && !emFinanceiro },
+            { to: '/', label: 'Vendas', active: !emOperacoes && !emFinanceiro && !emMotoristas },
             { to: '/operacoes', label: 'Operações', active: emOperacoes },
             { to: '/financeiro', label: 'Financeiro', active: emFinanceiro },
+            { to: '/motoristas', label: 'Motoristas', active: emMotoristas },
           ].map((tab) => (
             <NavLink
               key={tab.to}
               to={tab.to}
               className={cn(
-                'flex-1 rounded-md px-2 py-2 text-center text-xs font-semibold transition-colors',
+                'flex-1 rounded-md px-1 py-2 text-center text-[11px] font-semibold transition-colors',
                 tab.active
                   ? 'bg-primary/15 text-primary'
                   : 'text-muted-foreground hover:text-foreground',

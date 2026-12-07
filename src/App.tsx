@@ -24,6 +24,18 @@ import OpsArmazem from "./pages/operacoes/OpsArmazem";
 import OpsInvestidores from "./pages/operacoes/OpsInvestidores";
 import FinanceiroFaturas from "./pages/financeiro/FinanceiroFaturas";
 import FinanceiroPL from "./pages/financeiro/FinanceiroPL";
+import { MotoristasLayout } from "./prototipo/motoristas/ui";
+import MVisao from "./prototipo/motoristas/Visao";
+import MPessoas from "./prototipo/motoristas/Pessoas";
+import MSemana from "./prototipo/motoristas/Semana";
+import MImportacoes from "./prototipo/motoristas/Importacoes";
+import MLancamentos from "./prototipo/motoristas/Lancamentos";
+import MProprietarios from "./prototipo/motoristas/Proprietarios";
+import MTurismo from "./prototipo/motoristas/Turismo";
+import MDocumentos from "./prototipo/motoristas/Documentos";
+import MRegras from "./prototipo/motoristas/Regras";
+import MPortal from "./prototipo/motoristas/Portal";
+import MCobertura from "./prototipo/motoristas/Cobertura";
 
 const queryClient = new QueryClient();
 
@@ -55,6 +67,19 @@ const App = () => (
           </Route>
           <Route path="/financeiro" element={<FinanceiroFaturas />} />
           <Route path="/financeiro/pl" element={<FinanceiroPL />} />
+          <Route path="/motoristas" element={<MotoristasLayout />}>
+            <Route index element={<MVisao />} />
+            <Route path="pessoas" element={<MPessoas />} />
+            <Route path="semana" element={<MSemana />} />
+            <Route path="importacoes" element={<MImportacoes />} />
+            <Route path="lancamentos" element={<MLancamentos />} />
+            <Route path="proprietarios" element={<MProprietarios />} />
+            <Route path="turismo" element={<MTurismo />} />
+            <Route path="documentos" element={<MDocumentos />} />
+            <Route path="regras" element={<MRegras />} />
+            <Route path="portal" element={<MPortal />} />
+            <Route path="cobertura" element={<MCobertura />} />
+          </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>
