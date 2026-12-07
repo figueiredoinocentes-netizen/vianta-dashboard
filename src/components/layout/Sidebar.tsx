@@ -26,9 +26,7 @@ import {
   ListChecks,
   Plane,
   FolderOpen,
-  SlidersHorizontal,
-  Smartphone,
-  Grid3x3,
+  ArrowLeftRight,
 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
@@ -44,34 +42,29 @@ const aquisicaoItems = [
   { to: '/stock', label: 'Stock', icon: Layers },
 ];
 
-const operacoesItems = [
+type Item = { to: string; label: string; icon: typeof Gauge; end?: boolean; grupo?: string };
+
+const operacoesItems: Item[] = [
   { to: '/operacoes', label: 'Visão Geral', icon: Gauge, end: true },
-  { to: '/operacoes/frota', label: 'Frota Ativa', icon: Car },
+  { grupo: 'Viaturas', to: '/operacoes/frota', label: 'Frota Ativa', icon: Car },
   { to: '/operacoes/stock', label: 'Stock', icon: Store },
   { to: '/operacoes/manutencao', label: 'Manutenções', icon: Wrench },
   { to: '/operacoes/checkin', label: 'Check-ins', icon: ClipboardCheck },
-  { to: '/operacoes/pagamentos', label: 'Pagamentos', icon: Wallet },
   { to: '/operacoes/armazem', label: 'Armazém', icon: Package },
-  { to: '/operacoes/investidores', label: 'Investidores', icon: Handshake },
+  { grupo: 'Motoristas', to: '/operacoes/semana', label: 'Fecho da semana', icon: CalendarCheck },
+  { to: '/operacoes/pagamentos', label: 'Pagamentos', icon: Wallet },
+  { to: '/operacoes/motoristas', label: 'Motoristas', icon: Users },
+  { to: '/operacoes/importacoes', label: 'Importações', icon: Upload },
+  { to: '/operacoes/lancamentos', label: 'Lançamentos e pedidos', icon: ListChecks },
+  { to: '/operacoes/turismo', label: 'Turismo', icon: Plane },
+  { to: '/operacoes/documentos', label: 'Documentos', icon: FolderOpen },
+  { grupo: 'Investidores', to: '/operacoes/investidores', label: 'Investidores', icon: Handshake },
+  { to: '/operacoes/repasses', label: 'Repasses', icon: ArrowLeftRight },
 ];
 
 const financeiroItems = [
   { to: '/financeiro', label: 'Movimentos', icon: Receipt, end: true },
   { to: '/financeiro/pl', label: 'P&L', icon: ChartNoAxesCombined },
-];
-
-const motoristasItems = [
-  { to: '/motoristas', label: 'Visão da semana', icon: Gauge, end: true },
-  { to: '/motoristas/semana', label: 'Pagamentos', icon: CalendarCheck },
-  { to: '/motoristas/pessoas', label: 'Pessoas', icon: Users },
-  { to: '/motoristas/importacoes', label: 'Importações', icon: Upload },
-  { to: '/motoristas/lancamentos', label: 'Lançamentos e pedidos', icon: ListChecks },
-  { to: '/motoristas/proprietarios', label: 'Proprietários', icon: Handshake },
-  { to: '/motoristas/turismo', label: 'Turismo', icon: Plane },
-  { to: '/motoristas/documentos', label: 'Documentos', icon: FolderOpen },
-  { to: '/motoristas/regras', label: 'Regras', icon: SlidersHorizontal },
-  { to: '/motoristas/portal', label: 'Portal do motorista', icon: Smartphone },
-  { to: '/motoristas/cobertura', label: 'Cobertura Frota360', icon: Grid3x3 },
 ];
 
 const settingsItem = { to: '/configuracoes', label: 'Configurações', icon: Settings };
@@ -101,8 +94,7 @@ const Sidebar = ({ aberto = false, onFechar, recolhido = false, onRecolher }: Si
 
   const emOperacoes = location.pathname.startsWith('/operacoes');
   const emFinanceiro = location.pathname.startsWith('/financeiro');
-  const emMotoristas = location.pathname.startsWith('/motoristas');
-  const items = emOperacoes ? operacoesItems : emFinanceiro ? financeiroItems : emMotoristas ? motoristasItems : aquisicaoItems;
+  const items: Item[] = emOperacoes ? operacoesItems : emFinanceiro ? financeiroItems : aquisicaoItems;
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
@@ -136,7 +128,7 @@ const Sidebar = ({ aberto = false, onFechar, recolhido = false, onRecolher }: Si
         <div className="min-w-0 flex-1">
           <h1 className="font-display font-bold text-sm text-foreground">Vianta</h1>
           <p className="text-[10px] text-muted-foreground">
-            {emOperacoes ? 'Central · Gestão de Frota' : emFinanceiro ? 'Financeiro · Custos' : emMotoristas ? 'Motoristas · Protótipo' : 'Marketing & Comercial'}
+            {emOperacoes ? 'Central · Gestão de Frota' : emFinanceiro ? 'Financeiro · Custos' : 'Marketing & Comercial'}
           </p>
         </div>
         {onRecolher && (
@@ -156,16 +148,15 @@ const Sidebar = ({ aberto = false, onFechar, recolhido = false, onRecolher }: Si
       <div className="px-3 pt-3">
         <div className="flex gap-1 rounded-lg bg-white/5 p-1">
           {[
-            { to: '/', label: 'Vendas', active: !emOperacoes && !emFinanceiro && !emMotoristas },
+            { to: '/', label: 'Vendas', active: !emOperacoes && !emFinanceiro },
             { to: '/operacoes', label: 'Operações', active: emOperacoes },
             { to: '/financeiro', label: 'Financeiro', active: emFinanceiro },
-            { to: '/motoristas', label: 'Motoristas', active: emMotoristas },
           ].map((tab) => (
             <NavLink
               key={tab.to}
               to={tab.to}
               className={cn(
-                'flex-1 rounded-md px-1 py-2 text-center text-[11px] font-semibold transition-colors',
+                'flex-1 rounded-md px-2 py-2 text-center text-xs font-semibold transition-colors',
                 tab.active
                   ? 'bg-primary/15 text-primary'
                   : 'text-muted-foreground hover:text-foreground',
@@ -180,8 +171,13 @@ const Sidebar = ({ aberto = false, onFechar, recolhido = false, onRecolher }: Si
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
         {items.map((item) => (
+          <div key={item.to}>
+          {item.grupo && (
+            <div className="px-3 pb-1 pt-4 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              {item.grupo}
+            </div>
+          )}
           <NavLink
-            key={item.to}
             to={item.to}
             end={'end' in item ? item.end : false}
             className={({ isActive }) => linkClass(isActive)}
@@ -189,6 +185,7 @@ const Sidebar = ({ aberto = false, onFechar, recolhido = false, onRecolher }: Si
             <item.icon className="h-4 w-4" />
             {item.label}
           </NavLink>
+          </div>
         ))}
       </nav>
 

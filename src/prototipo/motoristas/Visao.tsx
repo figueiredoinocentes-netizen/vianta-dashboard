@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { CheckCircle2, Circle, AlertTriangle } from 'lucide-react';
-import { PESSOAS, LANCAMENTOS, IMPORTACOES, FINANCIAMENTOS, calcular, repasseProprietario, eur } from './dados';
+import { PESSOAS, LANCAMENTOS, IMPORTACOES, FINANCIAMENTOS, calcular, repasseProprietario, eur, SEMANA } from './dados';
 import { Cabecalho, SemanaChip, Kpi, Caixa } from './ui';
 
 export default function Visao() {
@@ -15,19 +15,20 @@ export default function Visao() {
   const importPend = IMPORTACOES.filter((i) => i.estado !== 'Importado');
 
   const passos = [
-    { feito: importPend.length === 0, txt: 'Importar ganhos Uber/Bolt, PRIO, PRIO.E, Via Verde e Turismo', link: '/motoristas/importacoes', det: importPend.length ? `${importPend.length} por resolver` : 'tudo importado' },
-    { feito: false, txt: 'Associar linhas sem motorista e conciliar faturas dos fornecedores', link: '/motoristas/importacoes', det: '3 linhas por associar' },
-    { feito: false, txt: 'Aprovar ou rejeitar pedidos dos motoristas', link: '/motoristas/lancamentos', det: `${pedidos} pendentes` },
-    { feito: false, txt: 'Rever extratos (negativos, défices, valores fora do normal)', link: '/motoristas/semana', det: `${negativos.length} negativos` },
-    { feito: false, txt: 'Gerar ficheiro SEPA e marcar pagamentos', link: '/motoristas/semana', det: eur(aPagar) },
-    { feito: false, txt: 'Pagar repasses aos proprietários', link: '/motoristas/proprietarios', det: eur(proprietarios) },
-    { feito: false, txt: 'Fechar a semana (bloqueia alterações e envia extratos)', link: '/motoristas/semana', det: '' },
+    { feito: importPend.length === 0, txt: 'Importar ganhos Uber/Bolt, PRIO, PRIO.E, Via Verde e Turismo', link: '/operacoes/importacoes', det: importPend.length ? `${importPend.length} por resolver` : 'tudo importado' },
+    { feito: false, txt: 'Associar linhas sem motorista e conciliar faturas dos fornecedores', link: '/operacoes/importacoes', det: '3 linhas por associar' },
+    { feito: false, txt: 'Aprovar ou rejeitar pedidos dos motoristas', link: '/operacoes/lancamentos', det: `${pedidos} pendentes` },
+    { feito: false, txt: 'Rever extratos (negativos, défices, valores fora do normal)', link: '/operacoes/pagamentos', det: `${negativos.length} negativos` },
+    { feito: false, txt: 'Gerar ficheiro SEPA e marcar pagamentos', link: '/operacoes/pagamentos', det: eur(aPagar) },
+    { feito: false, txt: 'Pagar repasses aos investidores', link: '/operacoes/repasses', det: eur(proprietarios) },
+    { feito: false, txt: 'Fechar a semana (bloqueia alterações e envia extratos)', link: '/operacoes/pagamentos', det: '' },
   ];
 
   return (
     <div>
-      <Cabecalho titulo="Motoristas · Visão da semana" sub="Tudo o que hoje se faz no Frota360, num só sítio, para TVDE e Turismo.">
+      <Cabecalho titulo="Fecho da semana" sub="Motoristas TVDE e Turismo e repasses a investidores: tudo o que hoje se faz no Frota360.">
         <SemanaChip />
+        <Link to="/portal-motorista" className="rounded-lg border border-border px-3 py-2 text-xs text-primary hover:bg-white/5">Ver portal do motorista</Link>
       </Cabecalho>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
@@ -73,6 +74,40 @@ export default function Visao() {
             ))}
           </ul>
         </Caixa>
+      </div>
+    </div>
+  );
+}
+
+/** Bloco para a Visão Geral de Operações: o estado da semana de motoristas e investidores. */
+export function ResumoSemanaOperacoes() {
+  const motoristas = PESSOAS.filter((p) => p.tipo !== 'Proprietário' && p.estado !== 'Inativo');
+  const calc = motoristas.map(calcular);
+  const aPagar = calc.filter((c) => c.aPagar > 0).reduce((a, c) => a + c.aPagar, 0);
+  const negativos = calc.filter((c) => c.aPagar < 0).length;
+  const repasses = PESSOAS.filter((p) => p.tipo === 'Proprietário').reduce((a, p) => a + repasseProprietario(p).total, 0);
+  const pedidos = LANCAMENTOS.filter((l) => l.estado === 'Pedido do motorista').length + FINANCIAMENTOS.filter((f) => f.estado === 'Pedido').length;
+  const docs = PESSOAS.reduce((a, p) => a + p.documentos.filter((d) => d.estado !== 'OK').length, 0);
+  const cartoes = [
+    { r: 'A pagar a motoristas', v: eur(aPagar), d: `${negativos} saldos negativos`, to: '/operacoes/pagamentos' },
+    { r: 'Pedidos por aprovar', v: String(pedidos), d: 'reembolsos, despesas, financiamentos', to: '/operacoes/lancamentos' },
+    { r: 'Documentos por resolver', v: String(docs), d: 'expirados, a expirar, em falta', to: '/operacoes/documentos' },
+    { r: 'Repasses a investidores', v: eur(repasses), d: 'esta semana', to: '/operacoes/repasses' },
+  ];
+  return (
+    <div className="mb-5">
+      <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        Motoristas e investidores · semana {SEMANA.rotulo}
+        <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] normal-case tracking-normal text-amber-300">protótipo, dados fictícios</span>
+      </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {cartoes.map((c) => (
+          <Link key={c.r} to={c.to} className="rounded-xl border border-border bg-card p-4 hover:border-primary/40">
+            <div className="text-xs text-muted-foreground">{c.r}</div>
+            <div className="mt-1 text-xl font-bold text-foreground">{c.v}</div>
+            <div className="mt-1 text-xs text-muted-foreground">{c.d}</div>
+          </Link>
+        ))}
       </div>
     </div>
   );

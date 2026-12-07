@@ -8,6 +8,7 @@ import { ESTADOS_PARADOS, TempoParados } from '@/components/operacoes/TempoParad
 import { CarList, MetricCard } from '@/components/operacoes/MetricCard';
 import { STATUSES } from '@/lib/operacoes/constants';
 import { eur } from '@/lib/operacoes/custos';
+import { ResumoSemanaOperacoes } from '@/prototipo/motoristas/Visao';
 
 export default function OpsVisao() {
   const { openNovaViatura, search } = useOps();
@@ -35,6 +36,7 @@ export default function OpsVisao() {
         newLabel="Nova Viatura"
         onNew={openNovaViatura}
       />
+      <ResumoSemanaOperacoes />
       {isError ? (
         <ErrorBox text="Erro ao carregar a frota." />
       ) : isLoading ? (

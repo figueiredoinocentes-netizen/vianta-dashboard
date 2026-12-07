@@ -9,11 +9,11 @@ export default function Proprietarios() {
 
   return (
     <div>
-      <Cabecalho titulo="Proprietários (investidores)" sub="Repasse semanal do aluguer das viaturas que não são da Vianta, menos a comissão de gestão.">
+      <Cabecalho titulo="Repasses a investidores" sub="Repasse semanal do aluguer das viaturas que não são da Vianta, menos a comissão de gestão.">
         <SemanaChip />
       </Cabecalho>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <Kpi rotulo="Proprietários" valor={props.length} />
+        <Kpi rotulo="Investidores" valor={props.length} />
         <Kpi rotulo="Repasse da semana" valor={eur(total)} />
         <Kpi rotulo="Comissão Vianta" valor={eur(comissao)} tom="bom" />
       </div>

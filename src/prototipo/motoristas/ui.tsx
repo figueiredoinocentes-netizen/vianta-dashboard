@@ -1,20 +1,38 @@
 import type { ReactNode } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Link, Outlet } from 'react-router-dom';
 import { FlaskConical } from 'lucide-react';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { cn } from '@/lib/utils';
 import { SEMANA } from './dados';
 
+export function BannerPrototipo() {
+  return (
+    <div className="mb-5 flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+      <FlaskConical className="mt-0.5 h-4 w-4 shrink-0" />
+      <div>
+        <b>Protótipo para validação.</b> Dados fictícios, nada é gravado. Serve para confirmar que todas as funcionalidades
+        do Frota360 de que precisamos estão cobertas antes de implementar.{' '}
+        <Link to="/operacoes/cobertura" className="underline">Ver cobertura</Link>
+      </div>
+    </div>
+  );
+}
+
+/** Páginas do protótipo dentro de Operações (o OperacoesLayout já dá a moldura). */
 export function MotoristasLayout() {
   return (
+    <>
+      <BannerPrototipo />
+      <Outlet />
+    </>
+  );
+}
+
+/** Páginas do protótipo fora de Operações (portal do motorista). */
+export function PrototipoSolto() {
+  return (
     <DashboardLayout>
-      <div className="mb-5 flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
-        <FlaskConical className="mt-0.5 h-4 w-4 shrink-0" />
-        <div>
-          <b>Protótipo para validação.</b> Dados fictícios, nada é gravado. Serve para confirmar que todas as
-          funcionalidades do Frota360 de que precisamos estão cobertas antes de implementar.
-        </div>
-      </div>
+      <BannerPrototipo />
       <Outlet />
     </DashboardLayout>
   );

@@ -19,12 +19,11 @@ import OpsFrota from "./pages/operacoes/OpsFrota";
 import OpsStock from "./pages/operacoes/OpsStock";
 import OpsManutencao from "./pages/operacoes/OpsManutencao";
 import OpsCheckin from "./pages/operacoes/OpsCheckin";
-import OpsPagamentos from "./pages/operacoes/OpsPagamentos";
 import OpsArmazem from "./pages/operacoes/OpsArmazem";
 import OpsInvestidores from "./pages/operacoes/OpsInvestidores";
 import FinanceiroFaturas from "./pages/financeiro/FinanceiroFaturas";
 import FinanceiroPL from "./pages/financeiro/FinanceiroPL";
-import { MotoristasLayout } from "./prototipo/motoristas/ui";
+import { MotoristasLayout, PrototipoSolto } from "./prototipo/motoristas/ui";
 import MVisao from "./prototipo/motoristas/Visao";
 import MPessoas from "./prototipo/motoristas/Pessoas";
 import MSemana from "./prototipo/motoristas/Semana";
@@ -33,7 +32,6 @@ import MLancamentos from "./prototipo/motoristas/Lancamentos";
 import MProprietarios from "./prototipo/motoristas/Proprietarios";
 import MTurismo from "./prototipo/motoristas/Turismo";
 import MDocumentos from "./prototipo/motoristas/Documentos";
-import MRegras from "./prototipo/motoristas/Regras";
 import MPortal from "./prototipo/motoristas/Portal";
 import MCobertura from "./prototipo/motoristas/Cobertura";
 
@@ -61,24 +59,24 @@ const App = () => (
             <Route path="stock" element={<OpsStock />} />
             <Route path="manutencao" element={<OpsManutencao />} />
             <Route path="checkin" element={<OpsCheckin />} />
-            <Route path="pagamentos" element={<OpsPagamentos />} />
             <Route path="armazem" element={<OpsArmazem />} />
             <Route path="investidores" element={<OpsInvestidores />} />
+            <Route element={<MotoristasLayout />}>
+              <Route path="semana" element={<MVisao />} />
+              <Route path="pagamentos" element={<MSemana />} />
+              <Route path="motoristas" element={<MPessoas />} />
+              <Route path="importacoes" element={<MImportacoes />} />
+              <Route path="lancamentos" element={<MLancamentos />} />
+              <Route path="turismo" element={<MTurismo />} />
+              <Route path="documentos" element={<MDocumentos />} />
+              <Route path="repasses" element={<MProprietarios />} />
+              <Route path="cobertura" element={<MCobertura />} />
+            </Route>
           </Route>
           <Route path="/financeiro" element={<FinanceiroFaturas />} />
           <Route path="/financeiro/pl" element={<FinanceiroPL />} />
-          <Route path="/motoristas" element={<MotoristasLayout />}>
-            <Route index element={<MVisao />} />
-            <Route path="pessoas" element={<MPessoas />} />
-            <Route path="semana" element={<MSemana />} />
-            <Route path="importacoes" element={<MImportacoes />} />
-            <Route path="lancamentos" element={<MLancamentos />} />
-            <Route path="proprietarios" element={<MProprietarios />} />
-            <Route path="turismo" element={<MTurismo />} />
-            <Route path="documentos" element={<MDocumentos />} />
-            <Route path="regras" element={<MRegras />} />
-            <Route path="portal" element={<MPortal />} />
-            <Route path="cobertura" element={<MCobertura />} />
+          <Route path="/portal-motorista" element={<PrototipoSolto />}>
+            <Route index element={<MPortal />} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>
