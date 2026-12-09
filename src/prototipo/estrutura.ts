@@ -1,6 +1,6 @@
 // PROTÓTIPO — estrutura de módulos (estilo ERP) e perfis de acesso por cargo.
 // Nada disto é segurança real: o "Ver como" só filtra o menu para mostrar o que cada cargo veria.
-import {
+import { FileSignature,
   Home, Bell, Filter, FileText, Layers, Users, LayoutDashboard, Megaphone, BarChart2, SlidersHorizontal,
   CalendarCheck, Wallet, Upload, ListChecks, FolderOpen, Smartphone, Grid3x3, Wrench, ClipboardCheck, Car,
   Package, Gauge, Plane, Building2, Handshake, ArrowLeftRight, Receipt, ChartNoAxesCombined, IdCard, Network,
@@ -18,9 +18,9 @@ export const MODULOS: Modulo[] = [
   ] },
   { id: 'comercial', icon: Target, label: 'Comercial', sub: 'Stand · venda de viaturas', itens: [
     { grupo: 'Operações', to: '/funil', label: 'Leads e funil', icon: Filter },
+    { grupo: 'Operações', to: '/comercial/fecho', label: 'Fecho e onboarding', icon: FileSignature },
     { grupo: 'Operações', to: '/contratos', label: 'Propostas e contratos', icon: FileText },
     { grupo: 'Fichas', to: '/stock', label: 'Stock para venda', icon: Layers },
-    { grupo: 'Fichas', to: '/comercial/compradores', label: 'Compradores', icon: Users },
     { grupo: 'Relatórios', to: '/', label: 'Dashboard comercial', icon: LayoutDashboard, end: true },
     { grupo: 'Relatórios', to: '/marketing', label: 'Marketing', icon: Megaphone },
     { grupo: 'Relatórios', to: '/planeamento', label: 'Planeamento', icon: BarChart2 },
