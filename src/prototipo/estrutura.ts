@@ -18,7 +18,7 @@ export const MODULOS: Modulo[] = [
   ] },
   { id: 'comercial', icon: Target, label: 'Comercial', sub: 'Stand · venda de viaturas', itens: [
     { grupo: 'Operações', to: '/funil', label: 'Leads e funil', icon: Filter },
-    { grupo: 'Operações', to: '/comercial/fecho', label: 'Fecho e onboarding', icon: FileSignature },
+    { grupo: 'Operações', to: '/comercial/fecho', label: 'Fechos', icon: FileSignature },
     { grupo: 'Operações', to: '/contratos', label: 'Propostas e contratos', icon: FileText },
     { grupo: 'Fichas', to: '/stock', label: 'Stock para venda', icon: Layers },
     { grupo: 'Relatórios', to: '/', label: 'Dashboard comercial', icon: LayoutDashboard, end: true },
@@ -28,6 +28,7 @@ export const MODULOS: Modulo[] = [
   ] },
   { id: 'motoristas', icon: Users, label: 'Motoristas', sub: 'Clientes TVDE', itens: [
     { grupo: 'Operações', to: '/motoristas/semana', label: 'Fecho da semana', icon: CalendarCheck },
+    { grupo: 'Operações', to: '/motoristas/onboarding', label: 'Onboarding', icon: ClipboardCheck },
     { grupo: 'Operações', to: '/motoristas/pagamentos', label: 'Pagamentos', icon: Wallet },
     { grupo: 'Operações', to: '/motoristas/importacoes', label: 'Importações', icon: Upload },
     { grupo: 'Operações', to: '/motoristas/pedidos', label: 'Pedidos e acertos', icon: ListChecks },

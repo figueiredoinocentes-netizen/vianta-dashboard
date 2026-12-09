@@ -23,7 +23,7 @@ import OpsArmazem from "./pages/operacoes/OpsArmazem";
 import OpsInvestidores from "./pages/operacoes/OpsInvestidores";
 import FinanceiroFaturas from "./pages/financeiro/FinanceiroFaturas";
 import FinanceiroPL from "./pages/financeiro/FinanceiroPL";
-import PFecho from './prototipo/comercial/Fecho';
+import PFecho, { Onboarding as POnboarding } from './prototipo/comercial/Fecho';
 import { PrototipoSolto } from "./prototipo/motoristas/ui";
 import MRegras from "./prototipo/motoristas/Regras";
 import { Inicio as PInicio, Acessos as PAcessos, Organograma as POrganograma, Colaboradores as PColaboradores, PorConstruir as PPorConstruir } from "./prototipo/Modulos";
@@ -81,6 +81,7 @@ const App = () => (
             <Route path="/turismo/parceiros" element={<PPorConstruir titulo="Parceiros de Turismo" texto="Hotéis, agências e colégios, com preços e comissões. Hoje vivem na app de transfers (sheet DB Transfers); passam a fichas de contacto com o papel Parceiro." />} />
             <Route path="/investidores/repasses" element={<MProprietarios />} />
             <Route path="/comercial/fecho" element={<PFecho />} />
+            <Route path="/motoristas/onboarding" element={<POnboarding />} />
             <Route path="/financeiro/fornecedores" element={<PPorConstruir titulo="Fornecedores" texto="Fichas de fornecedores (oficinas, PRIO, Via Verde, seguradoras), ligadas às faturas de custos que já existem em Movimentos." />} />
             <Route path="/rh/colaboradores" element={<PColaboradores />} />
             <Route path="/rh/organograma" element={<POrganograma />} />
