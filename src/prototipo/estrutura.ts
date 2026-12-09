@@ -4,19 +4,19 @@ import {
   Home, Bell, Filter, FileText, Layers, Users, LayoutDashboard, Megaphone, BarChart2, SlidersHorizontal,
   CalendarCheck, Wallet, Upload, ListChecks, FolderOpen, Smartphone, Grid3x3, Wrench, ClipboardCheck, Car,
   Package, Gauge, Plane, Building2, Handshake, ArrowLeftRight, Receipt, ChartNoAxesCombined, IdCard, Network,
-  Lock, ShoppingCart, type LucideIcon,
+  Lock, ShoppingCart, LayoutGrid, Target, type LucideIcon,
 } from 'lucide-react';
 
 export type Grupo = 'Operações' | 'Fichas' | 'Relatórios' | 'Configuração';
 export interface Item { to: string; label: string; icon: LucideIcon; grupo?: Grupo; end?: boolean }
-export interface Modulo { id: ModuloId; label: string; sub: string; itens: Item[] }
+export interface Modulo { id: ModuloId; label: string; sub: string; icon: LucideIcon; itens: Item[] }
 export type ModuloId = 'inicio' | 'comercial' | 'motoristas' | 'frota' | 'turismo' | 'investidores' | 'financeiro' | 'rh' | 'admin';
 
 export const MODULOS: Modulo[] = [
-  { id: 'inicio', label: 'Início', sub: 'Tarefas e alertas', itens: [
+  { id: 'inicio', icon: LayoutGrid, label: 'Início', sub: 'Tarefas e alertas', itens: [
     { to: '/inicio', label: 'Tarefas e alertas', icon: Home, end: true },
   ] },
-  { id: 'comercial', label: 'Comercial', sub: 'Stand · venda de viaturas', itens: [
+  { id: 'comercial', icon: Target, label: 'Comercial', sub: 'Stand · venda de viaturas', itens: [
     { grupo: 'Operações', to: '/funil', label: 'Leads e funil', icon: Filter },
     { grupo: 'Operações', to: '/contratos', label: 'Propostas e contratos', icon: FileText },
     { grupo: 'Fichas', to: '/stock', label: 'Stock para venda', icon: Layers },
@@ -26,7 +26,7 @@ export const MODULOS: Modulo[] = [
     { grupo: 'Relatórios', to: '/planeamento', label: 'Planeamento', icon: BarChart2 },
     { grupo: 'Configuração', to: '/configuracoes', label: 'Fontes e qualificação', icon: SlidersHorizontal },
   ] },
-  { id: 'motoristas', label: 'Motoristas', sub: 'Clientes TVDE', itens: [
+  { id: 'motoristas', icon: Users, label: 'Motoristas', sub: 'Clientes TVDE', itens: [
     { grupo: 'Operações', to: '/motoristas/semana', label: 'Fecho da semana', icon: CalendarCheck },
     { grupo: 'Operações', to: '/motoristas/pagamentos', label: 'Pagamentos', icon: Wallet },
     { grupo: 'Operações', to: '/motoristas/importacoes', label: 'Importações', icon: Upload },
@@ -36,7 +36,7 @@ export const MODULOS: Modulo[] = [
     { grupo: 'Configuração', to: '/motoristas/regras', label: 'Taxas e regras', icon: SlidersHorizontal },
     { grupo: 'Configuração', to: '/portal-motorista', label: 'Portal do cliente', icon: Smartphone },
   ] },
-  { id: 'frota', label: 'Frota', sub: 'Viaturas e manutenção', itens: [
+  { id: 'frota', icon: Car, label: 'Frota', sub: 'Viaturas e manutenção', itens: [
     { grupo: 'Operações', to: '/operacoes/manutencao', label: 'Manutenções', icon: Wrench },
     { grupo: 'Operações', to: '/operacoes/checkin', label: 'Check-ins e entregas', icon: ClipboardCheck },
     { grupo: 'Fichas', to: '/operacoes/frota', label: 'Viaturas', icon: Car },
@@ -44,24 +44,24 @@ export const MODULOS: Modulo[] = [
     { grupo: 'Fichas', to: '/operacoes/armazem', label: 'Armazém', icon: Package },
     { grupo: 'Relatórios', to: '/operacoes', label: 'Visão da frota', icon: Gauge, end: true },
   ] },
-  { id: 'turismo', label: 'Turismo', sub: 'Transfers e tours', itens: [
+  { id: 'turismo', icon: Plane, label: 'Turismo', sub: 'Transfers e tours', itens: [
     { grupo: 'Operações', to: '/turismo/servicos', label: 'Serviços e pagamentos', icon: Plane },
     { grupo: 'Fichas', to: '/turismo/parceiros', label: 'Parceiros', icon: Building2 },
   ] },
-  { id: 'investidores', label: 'Investidores', sub: 'Viaturas cedidas', itens: [
+  { id: 'investidores', icon: Handshake, label: 'Investidores', sub: 'Viaturas cedidas', itens: [
     { grupo: 'Operações', to: '/investidores/repasses', label: 'Repasses', icon: ArrowLeftRight },
     { grupo: 'Fichas', to: '/operacoes/investidores', label: 'Investidores', icon: Handshake },
   ] },
-  { id: 'financeiro', label: 'Financeiro', sub: 'Movimentos e P&L', itens: [
+  { id: 'financeiro', icon: Receipt, label: 'Financeiro', sub: 'Movimentos e P&L', itens: [
     { grupo: 'Operações', to: '/financeiro', label: 'Movimentos e faturas', icon: Receipt, end: true },
     { grupo: 'Fichas', to: '/financeiro/fornecedores', label: 'Fornecedores', icon: ShoppingCart },
     { grupo: 'Relatórios', to: '/financeiro/pl', label: 'P&L', icon: ChartNoAxesCombined },
   ] },
-  { id: 'rh', label: 'RH', sub: 'Equipa interna', itens: [
+  { id: 'rh', icon: IdCard, label: 'RH', sub: 'Equipa interna', itens: [
     { grupo: 'Fichas', to: '/rh/colaboradores', label: 'Colaboradores', icon: IdCard },
     { grupo: 'Fichas', to: '/rh/organograma', label: 'Organograma e cargos', icon: Network },
   ] },
-  { id: 'admin', label: 'Admin', sub: 'Plataforma', itens: [
+  { id: 'admin', icon: Lock, label: 'Admin', sub: 'Plataforma', itens: [
     { grupo: 'Configuração', to: '/admin/acessos', label: 'Utilizadores e acessos', icon: Lock },
     { grupo: 'Configuração', to: '/admin/cobertura', label: 'Cobertura Frota360', icon: Grid3x3 },
   ] },

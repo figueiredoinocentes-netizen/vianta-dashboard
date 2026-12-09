@@ -19,27 +19,37 @@ function usePerfil() {
 
 export function Inicio() {
   const p = usePerfil();
-  const mods = modulosVisiveis(p);
+  const mods = modulosVisiveis(p).filter((m) => m.id !== 'inicio');
   const veMotoristas = !!p.acessos.motoristas;
   return (
     <div>
-      <Cabecalho titulo="Início" sub={`O que pede ação hoje, para o cargo ${p.cargo}.`} />
-      {veMotoristas && <ResumoSemanaOperacoes />}
-      <Caixa titulo="Os teus módulos">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {mods.filter((m) => m.id !== 'inicio').map((m) => (
-            <Link key={m.id} to={m.itens[0].to} className="rounded-xl border border-border p-4 hover:border-primary/40">
-              <div className="font-semibold text-foreground">{m.label}</div>
-              <div className="text-xs text-muted-foreground">{m.sub}</div>
-              <div className="mt-2 text-xs text-muted-foreground">{m.itens.length} {m.itens.length === 1 ? 'página' : 'páginas'}</div>
-            </Link>
-          ))}
+      <Cabecalho titulo="Módulos" sub={`Vista do cargo ${p.cargo}. Escolhe por onde entrar.`} />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        {mods.map((m) => (
+          <Link
+            key={m.id}
+            to={m.itens[0].to}
+            className="group flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 transition-colors hover:border-primary/50 hover:bg-primary/5"
+          >
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/15 text-primary">
+              <m.icon className="h-6 w-6" />
+            </span>
+            <span>
+              <span className="block font-display text-base font-semibold text-foreground">{m.label}</span>
+              <span className="block text-xs text-muted-foreground">{m.sub}</span>
+            </span>
+          </Link>
+        ))}
+      </div>
+      {veMotoristas && (
+        <div className="mt-8">
+          <ResumoSemanaOperacoes />
         </div>
-        <NotaPlano>
-          Versão final: lista de tarefas por cargo (leads por contactar, check-ins de hoje, pedidos por aprovar, documentos a expirar, pagamentos por
-          aprovar), vinda de todos os módulos.
-        </NotaPlano>
-      </Caixa>
+      )}
+      <NotaPlano>
+        Versão final: por baixo dos módulos, a caixa de tarefas do cargo (leads por contactar, check-ins de hoje, pedidos por aprovar, documentos a
+        expirar, pagamentos por aprovar).
+      </NotaPlano>
     </div>
   );
 }
