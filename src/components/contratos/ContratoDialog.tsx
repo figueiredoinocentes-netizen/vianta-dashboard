@@ -13,7 +13,8 @@ import {
   useVendasContratos,
   useVendasMargem,
 } from '@/hooks/useOperacoes';
-import { TIPOS_CONTRATO as TIPOS, campoValor, dataPt, valorDe } from '@/lib/operacoes/contratos';
+import { FONTES, TIPOS_CONTRATO as TIPOS, campoValor, dataPt, valorDe } from '@/lib/operacoes/contratos';
+import { FechoVenda } from './FechoVenda';
 import { eur, toNum } from '@/lib/operacoes/custos';
 import { nomeCarro } from '@/lib/operacoes/identidadeViatura';
 import type { Contrato } from '@/lib/operacoes/types';
@@ -103,6 +104,9 @@ export function ContratoDialog({
         .reduce((s, m) => s + (vazio(m.margem_bruta) ? 0 : toNum(m.margem_bruta)), 0)
     : null;
   const valor = c ? valorDe(c) : null;
+  // Venda ainda por fechar: contrato de compra sem a venda registada no Financeiro.
+  const porFechar = c?.tipo === 'compra' && !movimentos.some((m) => m.tipo === 'Venda');
+  const titularDiferente = !!cliente && cliente.nome.trim() !== c?.cliente_nome.trim();
 
   async function gravarValor(texto: string) {
     if (!c) return;
@@ -161,13 +165,18 @@ export function ContratoDialog({
                       onBlur={(e) => void gravarValor(e.target.value)}
                     />
                   </Campo>
-                  <Campo label="Fonte">
-                    <Input
-                      key={`f-${c.id}-${c.fonte}`}
-                      className="h-8 text-xs"
-                      defaultValue={c.fonte || ''}
-                      onBlur={(e) => void gravarTexto('fonte', e.target.value)}
-                    />
+                  <Campo label="Fonte" falta={!c.fonte}>
+                    <NativeSelect
+                      className={cn('h-8 w-full text-xs', !c.fonte && 'border-amber-500/60')}
+                      value={c.fonte || ''}
+                      onChange={(e) => void guardar(c, 'fonte', e.target.value || null)}
+                    >
+                      <option value="">— escolher —</option>
+                      {c.fonte && !(FONTES as readonly string[]).includes(c.fonte) && <option value={c.fonte}>{c.fonte} (antiga)</option>}
+                      {FONTES.map((f) => (
+                        <option key={f}>{f}</option>
+                      ))}
+                    </NativeSelect>
                   </Campo>
                   <Campo label="Saída">
                     <Input
@@ -191,7 +200,8 @@ export function ContratoDialog({
 
               <Bloco titulo="Cliente">
                 <Grelha>
-                  <Linha label="Nome">{cliente?.nome || c.cliente_nome}</Linha>
+                  <Linha label="Nome">{c.cliente_nome}</Linha>
+                  {titularDiferente && <Linha label="Titular da fatura / crédito">{cliente!.nome}</Linha>}
                   {cliente?.nif && <Linha label="NIF">{cliente.nif}</Linha>}
                   {cliente?.telefone && <Linha label="Telefone">{cliente.telefone}</Linha>}
                   {cliente?.email && <Linha label="Email">{cliente.email}</Linha>}
@@ -239,7 +249,9 @@ export function ContratoDialog({
                 </Bloco>
               )}
 
-              {c.tipo !== 'slot' && (
+              {porFechar && <FechoVenda key={`${c.id}-${lead?.id || ""}`} contrato={c} lead={lead} />}
+
+              {c.tipo !== 'slot' && !porFechar && (
                 <Bloco titulo="Viatura">
                   <Grelha>
                     <Campo label="Viatura" falta={!carro}>
@@ -264,7 +276,7 @@ export function ContratoDialog({
                 </Bloco>
               )}
 
-              {c.tipo === 'compra' && (
+              {c.tipo === 'compra' && !porFechar && (
                 <Bloco titulo="Dados da venda">
                   <Grelha>
                     <Linha label="Valor faturado (c/ IVA)">{euroOu(c.valor_faturado)}</Linha>
