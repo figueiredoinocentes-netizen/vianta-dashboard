@@ -23,7 +23,12 @@ export const dataPt = (d: string | null | undefined) => (d ? d.slice(0, 10).spli
 /** Fonte da conversão: o canal que trouxe ESTE negócio (decidido 2026-12-10). */
 export const FONTES = ['Anúncios Meta', 'Email marketing', 'Referência', 'Cliente existente', 'Inbound/orgânico'] as const;
 
-/** Fonte sugerida a partir da lead (formulário do CRM). Só os anúncios Meta se deduzem sozinhos. */
-export function fonteDaLead(fonteLead: string | null | undefined): string {
-  return /facebook|instagram|meta|\bfb\b|\big\b/i.test(fonteLead || '') ? 'Anúncios Meta' : '';
+/** Fonte da lista a partir do que veio do CRM (RAW_LEADS "Fonte"). Sem correspondência óbvia, fica por escolher. */
+export function fonteDaLead(fonteCrm: string | null | undefined): string {
+  const f = (fonteCrm || '').trim();
+  if ((FONTES as readonly string[]).includes(f)) return f;
+  if (/facebook|instagram|meta/i.test(f)) return 'Anúncios Meta';
+  if (/email/i.test(f)) return 'Email marketing';
+  if (/refer[eê]ncia|boca a boca/i.test(f)) return 'Referência';
+  return '';
 }

@@ -251,4 +251,7 @@ export interface Contrato {
   entrada_descricao?: string | null;
   /** % da comissão do financiamento sobre o valor faturado c/ IVA. */
   comissao_financiamento_pct?: number | string | null;
+  /** Comprovativo de emissão do crédito (bucket privado `faturas`). */
+  comprovativo_credito?: string | null;
+  comprovativo_credito_nome?: string | null;
 }
