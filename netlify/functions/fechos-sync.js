@@ -73,9 +73,15 @@ export async function sincronizar() {
   const [eventos, leads] = await Promise.all([aba(token, 'RAW_EVENTS!A1:Z'), aba(token, 'RAW_LEADS!A1:Z')]);
   const leadPorId = new Map(leads.filter((l) => l.ID).map((l) => [l.ID, l]));
 
+  // Se a mesma oportunidade foi fechada numa pipeline e depois noutra, foi uma correção no CRM
+  // (ex.: fechada em Compra por engano e depois em Slot): conta só a última pipeline.
+  const ultimaPipeline = new Map();
+  for (const e of eventos) if (e.Stage === 'Fechado' && e.ID) ultimaPipeline.set(e.ID, String(e.Pipeline || '').toLowerCase());
+
   const porChave = new Map();
   for (const e of eventos) {
     if (e.Stage !== 'Fechado' || !e.ID) continue;
+    if (ultimaPipeline.get(e.ID) !== String(e.Pipeline || '').toLowerCase()) continue;
     const p = PIPELINE[String(e.Pipeline || '').toLowerCase()];
     const data = dataEvento(e.Data);
     if (!p || !data || data < DESDE) continue;
