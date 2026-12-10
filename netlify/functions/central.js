@@ -14,7 +14,11 @@ const TABLE_MAP = {
   estados_log: 'carros_estados_log',
   configuracoes: 'configuracoes',
   vendas: 'vendas',
+  vendas_margem: 'vendas_margem',
 };
+
+// Vistas: só leitura.
+const READ_ONLY = new Set(['vendas_margem']);
 
 const PROD_ORIGIN = 'https://vianta-dashboard.netlify.app';
 // Matches Netlify branch/deploy-preview subdomains for this same site, e.g.
@@ -162,6 +166,10 @@ export const handler = async (event) => {
   const table = TABLE_MAP[type];
   if (!table) {
     return err(`Invalid type. Must be: ${Object.keys(TABLE_MAP).join(', ')}`, 400, origin);
+  }
+
+  if (READ_ONLY.has(table) && event.httpMethod !== 'GET') {
+    return err(`${type} é só de leitura`, 405, origin);
   }
 
   const supabaseUrl = process.env.SUPABASE_URL;
