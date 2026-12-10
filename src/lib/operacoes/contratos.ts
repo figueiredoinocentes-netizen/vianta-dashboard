@@ -19,3 +19,11 @@ export function emFalta(c: Contrato): string[] {
 }
 
 export const dataPt = (d: string | null | undefined) => (d ? d.slice(0, 10).split('-').reverse().join('/') : '—');
+
+/** Fonte da conversão: o canal que trouxe ESTE negócio (decidido 2026-12-10). */
+export const FONTES = ['Anúncios Meta', 'Email marketing', 'Referência', 'Cliente existente', 'Inbound/orgânico'] as const;
+
+/** Fonte sugerida a partir da lead (formulário do CRM). Só os anúncios Meta se deduzem sozinhos. */
+export function fonteDaLead(fonteLead: string | null | undefined): string {
+  return /facebook|instagram|meta|\bfb\b|\big\b/i.test(fonteLead || '') ? 'Anúncios Meta' : '';
+}
