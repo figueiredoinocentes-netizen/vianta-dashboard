@@ -87,8 +87,6 @@ export function FechoVenda({ contrato: c, lead }: { contrato: Contrato; lead?: L
     if (!carro) return toast.error('Escolha a viatura vendida.');
     if (precoFicha == null)
       return toast.error('A viatura não tem preço de venda na ficha: tem de ser preenchido em Operações.');
-    if (ivaFicha == null)
-      return toast.error('A viatura não tem IVA da venda na ficha: tem de ser preenchido em Operações.');
     if (desc < 0 || t <= 0) return toast.error('O desconto comercial não pode ser negativo nem maior que o preço.');
     if (!fonte) return toast.error('Escolha a fonte.');
     if (!slot) return toast.error('Indique se o cliente fica em slot.');
@@ -129,7 +127,8 @@ export function FechoVenda({ contrato: c, lead }: { contrato: Contrato; lead?: L
         centro_custo: 'Stand',
         valor: round2(t),
         valor_sem_iva: semIva,
-        iva: round2(t - (semIva ?? t)),
+        // Sem IVA na ficha, o valor s/ IVA fica por indicar: o Financeiro mostra o aviso e pede-o ao validar.
+        iva: semIva == null ? null : round2(t - semIva),
         ghl_lead_id: c.ghl_opportunity_id || null,
         estado_validacao: 'provisorio',
       });
@@ -249,23 +248,21 @@ export function FechoVenda({ contrato: c, lead }: { contrato: Contrato; lead?: L
               ))}
           </NativeSelect>
         </F>
-        <F label="Preço de venda da ficha (€, c/ IVA)" falta={!!carro && (precoFicha == null || ivaFicha == null)}>
+        <F label="Preço de venda da ficha (€, c/ IVA)" falta={!!carro && precoFicha == null}>
           <Input
             className={cls}
             value={precoFicha != null ? eur(precoFicha) : carro ? 'sem preço na ficha' : '—'}
             disabled
           />
-          {carro && (precoFicha == null || ivaFicha == null) ? (
-            <p className="mt-1 text-[11px] text-amber-500">
-              Falta{' '}
-              {[precoFicha == null && 'o preço de venda', ivaFicha == null && 'o IVA da venda']
-                .filter(Boolean)
-                .join(' e ')}{' '}
-              na ficha da viatura (Operações).
-            </p>
-          ) : (
-            ivaFicha != null && <p className="mt-1 text-[11px] text-muted-foreground">IVA {ivaFicha}%</p>
+          {carro && precoFicha == null && (
+            <p className="mt-1 text-[11px] text-amber-500">Falta o preço de venda na ficha da viatura (Operações).</p>
           )}
+          {carro && precoFicha != null && ivaFicha == null && (
+            <p className="mt-1 text-[11px] text-amber-500">
+              Sem IVA da venda na ficha: a venda fecha na mesma e fica com aviso no Financeiro.
+            </p>
+          )}
+          {ivaFicha != null && <p className="mt-1 text-[11px] text-muted-foreground">IVA {ivaFicha}%</p>}
         </F>
         <F label="Desconto comercial (€)">
           <Input

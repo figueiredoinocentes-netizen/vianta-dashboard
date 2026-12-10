@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { errorMessage, useCarros, useFinanceiro, useRefreshOperacoes } from '@/hooks/useOperacoes';
 import { MAX_FATURA_MB, updateCentralField, uploadFatura } from '@/lib/operacoes/central';
-import { eur, toNum } from '@/lib/operacoes/custos';
+import { eur, ivaVenda, toNum } from '@/lib/operacoes/custos';
 import type { Carro, Movimento } from '@/lib/operacoes/types';
 import { useLeadsPorId } from '@/lib/leads';
 import { nomeCarro } from '@/lib/operacoes/identidadeViatura';
@@ -36,11 +36,29 @@ const numeroDe = (x: Movimento) =>
   x.n_documento || (x.descricao || '').split(' - ')[0].trim() || (x.ficheiro_nome || '').replace(/\.[a-z0-9]+$/i, '');
 
 /** Formulário de validação: associa a fatura de venda ao movimento provisório e fecha-o. */
-export function Validar({ m, movs, onFechar }: { m: Movimento; movs: Movimento[]; onFechar: () => void }) {
+export function Validar({
+  m,
+  movs,
+  carro,
+  onFechar,
+}: {
+  m: Movimento;
+  movs: Movimento[];
+  carro?: Carro;
+  onFechar: () => void;
+}) {
   const refresh = useRefreshOperacoes();
   const [num, setNum] = useState(m.n_documento || '');
   const [total, setTotal] = useState(String(m.valor ?? ''));
-  const [semIva, setSemIva] = useState(m.valor_sem_iva == null ? '' : String(m.valor_sem_iva));
+  // Venda fechada sem IVA na ficha: se entretanto a ficha já o tiver, propõe o s/ IVA.
+  const ivaCarro = carro ? ivaVenda(carro) : null;
+  const [semIva, setSemIva] = useState(
+    m.valor_sem_iva != null
+      ? String(m.valor_sem_iva)
+      : ivaCarro != null && toNum(m.valor) > 0
+        ? String(round2(toNum(m.valor) / (1 + ivaCarro / 100)))
+        : '',
+  );
   const [file, setFile] = useState<File | null>(null);
   const [existente, setExistente] = useState<Movimento | null>(null);
   const [escolher, setEscolher] = useState(false);
@@ -218,6 +236,7 @@ export function VendasViaturas() {
             const lead = m.ghl_lead_id ? leadPorId.get(m.ghl_lead_id) : undefined;
             const margem = c?.margem_bruta == null || c.margem_bruta === '' ? null : Number(c.margem_bruta);
             const validada = m.estado_validacao === 'validado';
+            const semIvaFicha = !validada && m.valor_sem_iva == null && (!c || ivaVenda(c) == null);
             return (
               <div key={m.id} className="rounded-lg border border-border p-2 text-xs">
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -231,6 +250,11 @@ export function VendasViaturas() {
                       {m.ghl_lead_id && !lead && ' · lead ligada'}
                       {!m.ghl_lead_id && ' · sem lead do CRM'}
                     </div>
+                    {semIvaFicha && (
+                      <div className="font-medium text-amber-500">
+                        ⚠ Falta o IVA da venda na ficha da viatura: definir em Operações antes de emitir a fatura.
+                      </div>
+                    )}
                     {validada && (
                       <div className="text-muted-foreground">
                         Fatura {m.n_documento} · validada a {dataPt(m.validado_em || null)}
@@ -262,7 +286,7 @@ export function VendasViaturas() {
                     </Button>
                   )}
                 </div>
-                {aValidar === m.id && <Validar m={m} movs={movs} onFechar={() => setAValidar(null)} />}
+                {aValidar === m.id && <Validar m={m} movs={movs} carro={c} onFechar={() => setAValidar(null)} />}
               </div>
             );
           })}
