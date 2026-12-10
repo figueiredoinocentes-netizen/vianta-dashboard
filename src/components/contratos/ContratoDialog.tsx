@@ -14,7 +14,7 @@ import {
   useUpdateContratoField,
   useVendasContratos,
 } from '@/hooks/useOperacoes';
-import { FONTES, TIPOS_CONTRATO as TIPOS, campoValor, dataPt, valorDe } from '@/lib/operacoes/contratos';
+import { fontesDoContrato, TIPOS_CONTRATO as TIPOS, campoValor, dataPt, valorDe } from '@/lib/operacoes/contratos';
 import { FechoVenda } from './FechoVenda';
 import { eur, toNum } from '@/lib/operacoes/custos';
 import { nomeCarro } from '@/lib/operacoes/identidadeViatura';
@@ -217,10 +217,10 @@ export function ContratoDialog({
                         onChange={(e) => void guardar(c, 'fonte', e.target.value || null)}
                       >
                         <option value="">— escolher —</option>
-                        {c.fonte && !(FONTES as readonly string[]).includes(c.fonte) && (
+                        {c.fonte && !fontesDoContrato(c.tipo).includes(c.fonte) && (
                           <option value={c.fonte}>{c.fonte} (antiga)</option>
                         )}
-                        {FONTES.map((f) => (
+                        {fontesDoContrato(c.tipo).map((f) => (
                           <option key={f}>{f}</option>
                         ))}
                       </NativeSelect>
