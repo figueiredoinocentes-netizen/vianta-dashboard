@@ -216,6 +216,16 @@ export interface DriveListing {
 }
 
 /** Contrato (tabela `vendas`): compra, aluguer ou slot de um cliente. */
+/** Linha da vista `vendas_margem`: receita, custos e margem por contrato. */
+export interface ContratoMargem {
+  id: number;
+  estado: 'provisorio' | 'validado' | null;
+  receita_sem_iva: number | string | null;
+  custos: number | string | null;
+  margem_bruta: number | string | null;
+  margem_falta: string | null;
+}
+
 export interface Contrato {
   id: number;
   tipo: 'compra' | 'aluguer' | 'slot';

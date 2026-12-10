@@ -10,6 +10,7 @@ import { errorMessage, useCarros, useRefreshOperacoes, useUpdateContratoField, u
 import { nomeCarro } from '@/lib/operacoes/identidadeViatura';
 import type { Contrato } from '@/lib/operacoes/types';
 import { cn } from '@/lib/utils';
+import { ContratoDialog } from '@/components/contratos/ContratoDialog';
 
 const TIPOS: Record<Contrato['tipo'], string> = { compra: 'Compra', aluguer: 'Aluguer', slot: 'Slot' };
 
@@ -43,6 +44,8 @@ export default function Contratos() {
   const [soFalta, setSoFalta] = useState(true);
   const [tipo, setTipo] = useState('');
   const [procura, setProcura] = useState('');
+  const [abertoId, setAbertoId] = useState<number | null>(null);
+  const aberto = (contratos || []).find((c) => c.id === abertoId) || null;
 
   const lista = useMemo(() => {
     const t = procura.trim().toLowerCase();
@@ -69,7 +72,7 @@ export default function Contratos() {
           <div>
             <h1 className="text-xl font-semibold">Contratos</h1>
             <p className="text-sm text-muted-foreground">
-              Vendas, alugueres e slots por cliente. Os fechos do CRM entram sozinhos; completa aqui o resto.
+              Vendas, alugueres e slots por cliente. Os fechos do CRM entram sozinhos; completa aqui o resto. Clica no cliente para ver o contrato completo.
               {nFalta > 0 && <span className="text-amber-500"> {nFalta} por completar.</span>}
             </p>
           </div>
@@ -121,7 +124,13 @@ export default function Contratos() {
                     <TableRow key={c.id}>
                       <TableCell className="whitespace-nowrap text-xs">{dataPt(c.data_entrada)}</TableCell>
                       <TableCell className="text-xs">
-                        <div className="font-medium">{c.cliente_nome}</div>
+                        <button
+                          type="button"
+                          className="text-left font-medium text-primary hover:underline"
+                          onClick={() => setAbertoId(c.id)}
+                        >
+                          {c.cliente_nome}
+                        </button>
                         {falta.length > 0 && <div className="text-[10px] text-amber-500">falta: {falta.join(', ')}</div>}
                       </TableCell>
                       <TableCell className="text-xs">{TIPOS[c.tipo] || c.tipo}</TableCell>
@@ -207,6 +216,11 @@ export default function Contratos() {
           </div>
         )}
       </div>
+      <ContratoDialog
+        contrato={aberto}
+        onOpenChange={(o) => !o && setAbertoId(null)}
+        onAbrir={(c) => setAbertoId(c.id)}
+      />
     </DashboardLayout>
   );
 }

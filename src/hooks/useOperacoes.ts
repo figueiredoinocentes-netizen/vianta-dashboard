@@ -8,6 +8,7 @@ import {
   type CentralType,
 } from '@/lib/operacoes/central';
 import type {
+  ContratoMargem,
   ArmazemItem,
   Carro,
   Cliente,
@@ -45,6 +46,7 @@ export const useSinistros = () => useCentralList<Sinistro>('sinistros');
 export const useEstadosLog = () => useCentralList<EstadoLog>('estados_log');
 export const useFinanceiro = () => useCentralList<Movimento>('financeiro');
 export const useVendasContratos = () => useCentralList<Contrato>('vendas');
+export const useVendasMargem = () => useCentralList<ContratoMargem>('vendas_margem');
 
 /** Atualiza um campo de um contrato (tabela `vendas`) e reflete-o logo na cache. */
 export function useUpdateContratoField() {
