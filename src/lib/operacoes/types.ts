@@ -216,6 +216,16 @@ export interface DriveListing {
 }
 
 /** Contrato (tabela `vendas`): compra, aluguer ou slot de um cliente. */
+/** Linha da vista `vendas_margem`: receita, custos e margem por contrato. */
+export interface ContratoMargem {
+  id: number;
+  estado: 'provisorio' | 'validado' | null;
+  receita_sem_iva: number | string | null;
+  custos: number | string | null;
+  margem_bruta: number | string | null;
+  margem_falta: string | null;
+}
+
 export interface Contrato {
   id: number;
   tipo: 'compra' | 'aluguer' | 'slot';
@@ -241,4 +251,9 @@ export interface Contrato {
   entrada_descricao?: string | null;
   /** % da comissão do financiamento sobre o valor faturado c/ IVA. */
   comissao_financiamento_pct?: number | string | null;
+  /** Comprovativo de emissão do crédito (bucket privado `faturas`). */
+  comprovativo_credito?: string | null;
+  comprovativo_credito_nome?: string | null;
+  /** Desconto comercial (€, c/ IVA) sobre o preço da ficha; valor_total já é o final. */
+  desconto_comercial?: number | string | null;
 }
