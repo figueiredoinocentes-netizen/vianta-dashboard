@@ -6,41 +6,24 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { EmptyState, ErrorBox, NativeSelect } from '@/components/operacoes/shared';
-import { errorMessage, useCarros, useRefreshOperacoes, useUpdateContratoField, useVendasContratos } from '@/hooks/useOperacoes';
+import { errorMessage, useCarros, useRefreshOperacoes, useVendasContratos } from '@/hooks/useOperacoes';
+import { eur } from '@/lib/operacoes/custos';
 import { nomeCarro } from '@/lib/operacoes/identidadeViatura';
-import type { Contrato } from '@/lib/operacoes/types';
-import { cn } from '@/lib/utils';
+import { TIPOS_CONTRATO, dataPt, emFalta, valorDe } from '@/lib/operacoes/contratos';
 import { ContratoDialog } from '@/components/contratos/ContratoDialog';
 
-const TIPOS: Record<Contrato['tipo'], string> = { compra: 'Compra', aluguer: 'Aluguer', slot: 'Slot' };
-
-/** Valor do contrato: preço na compra, valor semanal no aluguer/slot. */
-const campoValor = (c: Contrato) => (c.tipo === 'compra' ? 'valor_total' : 'valor_semanal');
-const valorDe = (c: Contrato) => {
-  const v = c[campoValor(c)];
-  return v == null || v === '' ? null : Number(v);
-};
-
-/** O que falta preencher à mão num contrato. */
-function emFalta(c: Contrato): string[] {
-  const f: string[] = [];
-  if (!c.tipo_cliente) f.push('tipo de cliente');
-  if (!valorDe(c)) f.push(c.tipo === 'compra' ? 'valor' : 'valor semanal');
-  if (c.tipo !== 'slot' && !c.carro_id) f.push('viatura');
-  return f;
-}
-
-const dataPt = (d: string | null) => (d ? d.slice(0, 10).split('-').reverse().join('/') : '—');
+const TIPO_CLIENTE: Record<string, string> = { TVDE: 'Motorista TVDE', Investidor: 'Investidor', Particular: 'Particular' };
+const Falta = () => <span className="text-amber-500">—</span>;
 
 /**
  * Contratos (tabela `vendas`): a fonte do painel de Vendas. Os fechos do CRM criam o contrato
- * automaticamente (função fechos-sync); aqui completa-se o que o CRM não traz.
+ * automaticamente (função fechos-sync). A lista é só para consulta; clicar numa linha abre o
+ * contrato, onde se completa o que o CRM não traz.
  */
 export default function Contratos() {
   const { data: contratos, isLoading, isError, error } = useVendasContratos();
   const { data: carros } = useCarros();
   const refresh = useRefreshOperacoes();
-  const guardar = useUpdateContratoField();
   const [soFalta, setSoFalta] = useState(true);
   const [tipo, setTipo] = useState('');
   const [procura, setProcura] = useState('');
@@ -57,14 +40,6 @@ export default function Contratos() {
   }, [contratos, soFalta, tipo, procura]);
   const nFalta = (contratos || []).filter((c) => emFalta(c).length > 0).length;
 
-  async function gravarValor(c: Contrato, texto: string) {
-    const t = texto.trim().replace(/\s/g, '').replace(',', '.');
-    const n = t === '' ? null : Number(t);
-    if (n != null && isNaN(n)) return;
-    if (n === valorDe(c)) return;
-    await guardar(c, campoValor(c), n);
-  }
-
   return (
     <DashboardLayout>
       <div className="space-y-4 p-4 md:p-6">
@@ -72,7 +47,7 @@ export default function Contratos() {
           <div>
             <h1 className="text-xl font-semibold">Contratos</h1>
             <p className="text-sm text-muted-foreground">
-              Vendas, alugueres e slots por cliente. Os fechos do CRM entram sozinhos; completa aqui o resto. Clica no cliente para ver o contrato completo.
+              Vendas, alugueres e slots por cliente. Os fechos do CRM entram sozinhos; abre um contrato para o completar.
               {nFalta > 0 && <span className="text-amber-500"> {nFalta} por completar.</span>}
             </p>
           </div>
@@ -110,7 +85,7 @@ export default function Contratos() {
                   <TableHead>Cliente</TableHead>
                   <TableHead>Tipo</TableHead>
                   <TableHead>Tipo de cliente</TableHead>
-                  <TableHead>Valor (€)</TableHead>
+                  <TableHead className="text-right">Valor</TableHead>
                   <TableHead>Viatura</TableHead>
                   <TableHead>Fonte</TableHead>
                   <TableHead>Saída</TableHead>
@@ -120,94 +95,32 @@ export default function Contratos() {
               <TableBody>
                 {lista.map((c) => {
                   const falta = emFalta(c);
+                  const v = valorDe(c);
+                  const carro = c.carro_id ? (carros || []).find((x) => x.id === c.carro_id) : undefined;
                   return (
-                    <TableRow key={c.id}>
+                    <TableRow key={c.id} className="cursor-pointer" onClick={() => setAbertoId(c.id)}>
                       <TableCell className="whitespace-nowrap text-xs">{dataPt(c.data_entrada)}</TableCell>
                       <TableCell className="text-xs">
-                        <button
-                          type="button"
-                          className="text-left font-medium text-primary hover:underline"
-                          onClick={() => setAbertoId(c.id)}
-                        >
-                          {c.cliente_nome}
-                        </button>
+                        <div className="font-medium">{c.cliente_nome}</div>
                         {falta.length > 0 && <div className="text-[10px] text-amber-500">falta: {falta.join(', ')}</div>}
                       </TableCell>
-                      <TableCell className="text-xs">{TIPOS[c.tipo] || c.tipo}</TableCell>
-                      <TableCell>
-                        <NativeSelect
-                          className={cn('h-8 w-32 text-xs', !c.tipo_cliente && 'border-amber-500/60')}
-                          value={c.tipo_cliente || ''}
-                          onChange={(e) => void guardar(c, 'tipo_cliente', e.target.value || null)}
-                        >
-                          <option value="">— classificar —</option>
-                          <option value="TVDE">Motorista TVDE</option>
-                          <option value="Investidor">Investidor</option>
-                          <option value="Particular">Particular</option>
-                        </NativeSelect>
+                      <TableCell className="text-xs">{TIPOS_CONTRATO[c.tipo] || c.tipo}</TableCell>
+                      <TableCell className="text-xs">{c.tipo_cliente ? TIPO_CLIENTE[c.tipo_cliente] || c.tipo_cliente : <Falta />}</TableCell>
+                      <TableCell className="whitespace-nowrap text-right text-xs">
+                        {v ? `${eur(v)}${c.tipo === 'compra' ? '' : '/sem.'}` : <Falta />}
                       </TableCell>
-                      <TableCell>
-                        <Input
-                          key={`v-${c.id}-${valorDe(c)}`}
-                          className={cn('h-8 w-28 text-xs', !valorDe(c) && 'border-amber-500/60')}
-                          inputMode="decimal"
-                          placeholder={c.tipo === 'compra' ? 'preço' : '€/semana'}
-                          defaultValue={valorDe(c) ?? ''}
-                          onBlur={(e) => void gravarValor(c, e.target.value)}
-                        />
-                      </TableCell>
-                      <TableCell>
+                      <TableCell className="text-xs">
                         {c.tipo === 'slot' ? (
-                          <span className="text-xs text-muted-foreground">—</span>
+                          <span className="text-muted-foreground">—</span>
+                        ) : carro ? (
+                          [carro.matricula, nomeCarro(carro)].filter(Boolean).join(' · ')
                         ) : (
-                          <NativeSelect
-                            className={cn('h-8 w-44 text-xs', !c.carro_id && 'border-amber-500/60')}
-                            value={c.carro_id ?? ''}
-                            onChange={(e) => void guardar(c, 'carro_id', e.target.value ? Number(e.target.value) : null)}
-                          >
-                            <option value="">— escolher —</option>
-                            {(carros || [])
-                              .slice()
-                              .sort((a, b) => (a.matricula || '').localeCompare(b.matricula || ''))
-                              .map((x) => (
-                                <option key={x.id} value={x.id}>
-                                  {[x.matricula, nomeCarro(x)].filter(Boolean).join(' · ')}
-                                </option>
-                              ))}
-                          </NativeSelect>
+                          <Falta />
                         )}
                       </TableCell>
-                      <TableCell>
-                        <Input
-                          key={`f-${c.id}-${c.fonte}`}
-                          className="h-8 w-36 text-xs"
-                          defaultValue={c.fonte || ''}
-                          onBlur={(e) => {
-                            const v = e.target.value.trim() || null;
-                            if (v !== (c.fonte || null)) void guardar(c, 'fonte', v);
-                          }}
-                        />
-                      </TableCell>
-                      <TableCell>
-                        <Input
-                          type="date"
-                          className="h-8 w-36 text-xs"
-                          value={c.data_saida?.slice(0, 10) || ''}
-                          onChange={(e) => void guardar(c, 'data_saida', e.target.value || null)}
-                        />
-                      </TableCell>
-                      <TableCell>
-                        <Input
-                          key={`m-${c.id}-${c.motivo_saida}`}
-                          className="h-8 w-48 text-xs"
-                          placeholder={c.data_saida ? 'porque saiu?' : ''}
-                          defaultValue={c.motivo_saida || ''}
-                          onBlur={(e) => {
-                            const v = e.target.value.trim() || null;
-                            if (v !== (c.motivo_saida || null)) void guardar(c, 'motivo_saida', v);
-                          }}
-                        />
-                      </TableCell>
+                      <TableCell className="text-xs">{c.fonte || '—'}</TableCell>
+                      <TableCell className="whitespace-nowrap text-xs">{c.data_saida ? dataPt(c.data_saida) : '—'}</TableCell>
+                      <TableCell className="text-xs">{c.motivo_saida || '—'}</TableCell>
                     </TableRow>
                   );
                 })}
