@@ -41,7 +41,9 @@ async function aba(token, range) {
   if (!r.ok) throw new Error(`Sheets ${range} ${r.status}: ${await r.text()}`);
   const { values = [] } = await r.json();
   const [cab = [], ...linhas] = values;
-  return linhas.map((l) => Object.fromEntries(cab.map((c, i) => [String(c).trim(), String(l[i] ?? '').trim()])));
+  // A coluna A é sempre o ID da oportunidade, mesmo que o cabeçalho da sheet mude (em dez/2026 passou a "F").
+  const nomes = cab.map((c, i) => (i === 0 ? 'ID' : String(c).trim()));
+  return linhas.map((l) => Object.fromEntries(nomes.map((c, i) => [c, String(l[i] ?? '').trim()])));
 }
 
 /** Datas da RAW_EVENTS: "dd/mm/aaaa hh:mm", às vezes "mm/dd/aaaa" ou número de série do Excel. */
