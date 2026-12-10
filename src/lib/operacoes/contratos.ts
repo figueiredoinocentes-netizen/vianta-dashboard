@@ -23,6 +23,13 @@ export const dataPt = (d: string | null | undefined) => (d ? d.slice(0, 10).spli
 /** Fonte da conversão: o canal que trouxe ESTE negócio (decidido 2026-12-10). */
 export const FONTES = ['Anúncios Meta', 'Email marketing', 'Referência', 'Cliente existente', 'Inbound/orgânico'] as const;
 
+/** Fonte do slot criado no fecho de uma compra de viatura (o cliente comprou e fica em slot). */
+export const FONTE_SLOT_COMPRA = 'Compra de viatura';
+
+/** Fontes possíveis num contrato: o slot pode vir da compra de viatura. */
+export const fontesDoContrato = (tipo: string): readonly string[] =>
+  tipo === 'slot' ? [...FONTES, FONTE_SLOT_COMPRA] : FONTES;
+
 /** Fonte da lista a partir do que veio do CRM (RAW_LEADS "Fonte"). Sem correspondência óbvia, fica por escolher. */
 export function fonteDaLead(fonteCrm: string | null | undefined): string {
   const f = (fonteCrm || '').trim();

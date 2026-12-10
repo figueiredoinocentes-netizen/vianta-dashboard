@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/operacoes/shared';
 import { errorMessage, useCarros, useUpdateCarroField, useVendasContratos } from '@/hooks/useOperacoes';
 import { createCentral, uploadFatura } from '@/lib/operacoes/central';
-import { FONTES, dataPt, fonteDaLead } from '@/lib/operacoes/contratos';
+import { FONTES, FONTE_SLOT_COMPRA, dataPt, fonteDaLead } from '@/lib/operacoes/contratos';
 import { eur, ivaVenda, toNum } from '@/lib/operacoes/custos';
 import { nomeCarro } from '@/lib/operacoes/identidadeViatura';
 import type { Contrato } from '@/lib/operacoes/types';
@@ -150,7 +150,7 @@ export function FechoVenda({ contrato: c, lead }: { contrato: Contrato; lead?: L
           cliente_nome: clienteNome,
           data_entrada: data,
           valor_semanal: numOuNull(slotSemanal),
-          fonte: 'Cliente existente',
+          fonte: FONTE_SLOT_COMPRA,
           tipo_cliente: tipoCliente,
           registado_por: 'fecho-venda',
         });
