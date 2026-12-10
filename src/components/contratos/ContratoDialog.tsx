@@ -1,21 +1,30 @@
 import type { ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { NativeSelect } from '@/components/operacoes/shared';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { useCarros, useClientes, useFinanceiro, useMotoristas, useVendasContratos, useVendasMargem } from '@/hooks/useOperacoes';
+import {
+  useCarros,
+  useClientes,
+  useFinanceiro,
+  useMotoristas,
+  useUpdateContratoField,
+  useVendasContratos,
+  useVendasMargem,
+} from '@/hooks/useOperacoes';
+import { TIPOS_CONTRATO as TIPOS, campoValor, dataPt, valorDe } from '@/lib/operacoes/contratos';
 import { eur, toNum } from '@/lib/operacoes/custos';
 import { nomeCarro } from '@/lib/operacoes/identidadeViatura';
 import type { Contrato } from '@/lib/operacoes/types';
 import { useLeadsPorId } from '@/lib/leads';
 import { cn } from '@/lib/utils';
 
-const TIPOS: Record<Contrato['tipo'], string> = { compra: 'Compra', aluguer: 'Aluguer', slot: 'Slot' };
 const ORIGEM: Record<string, string> = {
   'crm-fechado': 'Fecho no CRM (sincronização automática)',
   financeiro: 'Venda registada no Financeiro',
 };
 
-const dataPt = (d: string | null | undefined) => (d ? d.slice(0, 10).split('-').reverse().join('/') : '—');
 const vazio = (v: unknown) => v == null || v === '';
 const euroOu = (v: unknown) => (vazio(v) ? '—' : eur(toNum(v)));
 
@@ -25,6 +34,16 @@ function Bloco({ titulo, children }: { titulo: string; children: ReactNode }) {
       <h4 className="text-sm font-semibold">{titulo}</h4>
       {children}
     </section>
+  );
+}
+
+/** Campo editável: etiqueta por cima, a amarelo quando falta. */
+function Campo({ label, children, falta }: { label: string; children: ReactNode; falta?: boolean }) {
+  return (
+    <label className="block min-w-0">
+      <span className={cn('text-[11px]', falta ? 'text-amber-500' : 'text-muted-foreground')}>{label}</span>
+      {children}
+    </label>
   );
 }
 
@@ -58,6 +77,7 @@ export function ContratoDialog({
   const { data: clientes = [] } = useClientes();
   const { data: movs = [] } = useFinanceiro();
   const { data: margens = [] } = useVendasMargem();
+  const guardar = useUpdateContratoField();
   const leadIds = contrato?.ghl_opportunity_id ? [contrato.ghl_opportunity_id] : [];
   const { data: leads, isLoading: aCarregarLead, isError: erroLead } = useLeadsPorId(leadIds);
 
@@ -82,7 +102,21 @@ export function ContratoDialog({
         .filter((m) => [c.id, ...outros.map((o) => o.id)].includes(m.id))
         .reduce((s, m) => s + (vazio(m.margem_bruta) ? 0 : toNum(m.margem_bruta)), 0)
     : null;
-  const valor = c ? (c.tipo === 'compra' ? c.valor_total : c.valor_semanal) : null;
+  const valor = c ? valorDe(c) : null;
+
+  async function gravarValor(texto: string) {
+    if (!c) return;
+    const t = texto.trim().replace(/\s/g, '').replace(',', '.');
+    const n = t === '' ? null : Number(t);
+    if (n != null && isNaN(n)) return;
+    if (n === valorDe(c)) return;
+    await guardar(c, campoValor(c), n);
+  }
+  async function gravarTexto(campo: 'fonte' | 'motivo_saida', texto: string) {
+    if (!c) return;
+    const v = texto.trim() || null;
+    if (v !== (c[campo] || null)) await guardar(c, campo, v);
+  }
   const emCurso = c ? !c.data_saida && c.tipo !== 'compra' : false;
 
   return (
@@ -104,14 +138,54 @@ export function ContratoDialog({
                 <Grelha>
                   <Linha label="Data da lead">{dataPt(c.data_lead)}</Linha>
                   <Linha label={c.tipo === 'compra' ? 'Data da venda' : 'Início'}>{dataPt(c.data_entrada)}</Linha>
-                  <Linha label="Saída">{dataPt(c.data_saida)}</Linha>
-                  <Linha label={c.tipo === 'compra' ? 'Valor' : 'Valor semanal'} aviso={vazio(valor)}>
-                    {vazio(valor) ? 'por preencher' : eur(toNum(valor))}
-                  </Linha>
-                  <Linha label="Tipo de cliente" aviso={!c.tipo_cliente}>{c.tipo_cliente || 'por classificar'}</Linha>
-                  <Linha label="Fonte">{c.fonte || '—'}</Linha>
-                  {c.motivo_saida && <Linha label="Motivo de saída">{c.motivo_saida}</Linha>}
                   <Linha label="Origem do registo">{ORIGEM[c.registado_por || ''] || c.registado_por || '—'}</Linha>
+                  <Campo label="Tipo de cliente" falta={!c.tipo_cliente}>
+                    <NativeSelect
+                      className={cn('h-8 w-full text-xs', !c.tipo_cliente && 'border-amber-500/60')}
+                      value={c.tipo_cliente || ''}
+                      onChange={(e) => void guardar(c, 'tipo_cliente', e.target.value || null)}
+                    >
+                      <option value="">— classificar —</option>
+                      <option value="TVDE">Motorista TVDE</option>
+                      <option value="Investidor">Investidor</option>
+                      <option value="Particular">Particular</option>
+                    </NativeSelect>
+                  </Campo>
+                  <Campo label={c.tipo === 'compra' ? 'Valor (€)' : 'Valor semanal (€)'} falta={!valor}>
+                    <Input
+                      key={`v-${c.id}-${valor}`}
+                      className={cn('h-8 text-xs', !valor && 'border-amber-500/60')}
+                      inputMode="decimal"
+                      placeholder={c.tipo === 'compra' ? 'preço' : '€/semana'}
+                      defaultValue={valor ?? ''}
+                      onBlur={(e) => void gravarValor(e.target.value)}
+                    />
+                  </Campo>
+                  <Campo label="Fonte">
+                    <Input
+                      key={`f-${c.id}-${c.fonte}`}
+                      className="h-8 text-xs"
+                      defaultValue={c.fonte || ''}
+                      onBlur={(e) => void gravarTexto('fonte', e.target.value)}
+                    />
+                  </Campo>
+                  <Campo label="Saída">
+                    <Input
+                      type="date"
+                      className="h-8 text-xs"
+                      value={c.data_saida?.slice(0, 10) || ''}
+                      onChange={(e) => void guardar(c, 'data_saida', e.target.value || null)}
+                    />
+                  </Campo>
+                  <Campo label="Motivo de saída">
+                    <Input
+                      key={`m-${c.id}-${c.motivo_saida}`}
+                      className="h-8 text-xs"
+                      placeholder={c.data_saida ? 'porque saiu?' : ''}
+                      defaultValue={c.motivo_saida || ''}
+                      onBlur={(e) => void gravarTexto('motivo_saida', e.target.value)}
+                    />
+                  </Campo>
                 </Grelha>
               </Bloco>
 
@@ -124,7 +198,24 @@ export function ContratoDialog({
                   <Linha label="Contacto GHL" aviso={!c.ghl_contact_id}>{c.ghl_contact_id || 'sem contacto (não entra no LTV)'}</Linha>
                   <Linha label="Oportunidade GHL">{c.ghl_opportunity_id || '—'}</Linha>
                   {c.tipo !== 'compra' && (
-                    <Linha label="Motorista" aviso={!motorista}>{motorista?.nome || 'não ligado'}</Linha>
+                    <Campo label="Motorista" falta={!motorista}>
+                      <NativeSelect
+                        className="h-8 w-full text-xs"
+                        value={c.motorista_id ?? ''}
+                        onChange={(e) => void guardar(c, 'motorista_id', e.target.value ? Number(e.target.value) : null)}
+                      >
+                        <option value="">— não ligado —</option>
+                        {motoristas
+                          .slice()
+                          .sort((a, b) => (a.nome || '').localeCompare(b.nome || ''))
+                          .map((m) => (
+                            <option key={m.id} value={m.id}>
+                              {m.nome || `#${m.id}`}
+                              {m.tipo ? ` · ${m.tipo}` : ''}
+                            </option>
+                          ))}
+                      </NativeSelect>
+                    </Campo>
                   )}
                 </Grelha>
               </Bloco>
@@ -150,15 +241,26 @@ export function ContratoDialog({
 
               {c.tipo !== 'slot' && (
                 <Bloco titulo="Viatura">
-                  {carro ? (
-                    <Grelha>
-                      <Linha label="Viatura">{nomeCarro(carro) || '—'}</Linha>
-                      <Linha label="Matrícula">{carro.matricula || '—'}</Linha>
-                      <Linha label="Estado">{carro.estado || '—'}</Linha>
-                    </Grelha>
-                  ) : (
-                    <p className="text-xs text-amber-500">Sem viatura associada.</p>
-                  )}
+                  <Grelha>
+                    <Campo label="Viatura" falta={!carro}>
+                      <NativeSelect
+                        className={cn('h-8 w-full text-xs', !carro && 'border-amber-500/60')}
+                        value={c.carro_id ?? ''}
+                        onChange={(e) => void guardar(c, 'carro_id', e.target.value ? Number(e.target.value) : null)}
+                      >
+                        <option value="">— escolher —</option>
+                        {carros
+                          .slice()
+                          .sort((a, b) => (a.matricula || '').localeCompare(b.matricula || ''))
+                          .map((x) => (
+                            <option key={x.id} value={x.id}>
+                              {[x.matricula, nomeCarro(x)].filter(Boolean).join(' · ')}
+                            </option>
+                          ))}
+                      </NativeSelect>
+                    </Campo>
+                    {carro && <Linha label="Estado">{carro.estado || '—'}</Linha>}
+                  </Grelha>
                 </Bloco>
               )}
 
