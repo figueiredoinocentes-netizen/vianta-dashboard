@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { toast } from 'sonner';
+import { MAX_FATURA_MB, faturaUrl, uploadFatura } from '@/lib/operacoes/central';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/operacoes/shared';
@@ -60,6 +62,49 @@ function Linha({ label, children, aviso }: { label: string; children: ReactNode;
 const Grelha = ({ children }: { children: ReactNode }) => (
   <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">{children}</div>
 );
+
+/** Comprovativo de emissão do crédito (intermediário): abre o ficheiro, ou permite anexá-lo se faltar. */
+function DocFinanciamento({ contrato: c }: { contrato: Contrato }) {
+  const guardar = useUpdateContratoField();
+  const [aEnviar, setAEnviar] = useState(false);
+  async function anexar(file: File | undefined) {
+    if (!file) return;
+    if (file.size > MAX_FATURA_MB * 1024 * 1024) return toast.error(`O ficheiro tem mais de ${MAX_FATURA_MB} MB.`);
+    setAEnviar(true);
+    try {
+      const path = await uploadFatura(file, c.data_entrada || undefined);
+      if ((await guardar(c, 'comprovativo_credito', path)) && (await guardar(c, 'comprovativo_credito_nome', file.name)))
+        toast.success('Documento de financiamento anexado');
+    } catch (e) {
+      toast.error(`Erro ao anexar: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setAEnviar(false);
+    }
+  }
+  return (
+    <div className="min-w-0">
+      <div className="text-[11px] text-muted-foreground">Doc. de financiamento emitido</div>
+      {c.comprovativo_credito ? (
+        <a
+          href={faturaUrl(c.comprovativo_credito)}
+          target="_blank"
+          rel="noreferrer"
+          className="break-words text-sm text-primary hover:underline"
+        >
+          {c.comprovativo_credito_nome || 'abrir documento'}
+        </a>
+      ) : (
+        <Input
+          type="file"
+          accept="application/pdf,image/*"
+          disabled={aEnviar}
+          className="h-8 text-xs"
+          onChange={(e) => void anexar(e.target.files?.[0])}
+        />
+      )}
+    </div>
+  );
+}
 
 /** Tudo o que se sabe de um contrato: dados do contrato, cliente, lead, viatura, margem e movimentos. */
 export function ContratoDialog({
@@ -303,6 +348,10 @@ export function ContratoDialog({
                       <Linha label="Comissão de financiamento">
                         {vazio(c.comissao_financiamento_pct) ? '—' : `${toNum(c.comissao_financiamento_pct)}%`}
                       </Linha>
+                      {!vazio(c.desconto_comercial) && (
+                        <Linha label="Desconto comercial">{euroOu(c.desconto_comercial)}</Linha>
+                      )}
+                      <DocFinanciamento contrato={c} />
                     </Grelha>
                   </Bloco>
                 )}
