@@ -263,6 +263,7 @@ function Body({
     fotos: carro.fotos,
     foto_url: carro.foto_url,
     preco_venda: form.precoVenda,
+    iva_venda: form.ivaVenda,
     credito_120_meses: form.credito120,
     credito_60_meses: form.credito60,
     credito_48_meses: form.credito48,
@@ -733,7 +734,7 @@ function Body({
                     onChange={(e) => set('precoVenda', e.target.value)}
                   />
                 </Field>
-                <Field label="IVA da venda">
+                <Field label="IVA da venda" required={obrigatorio('iva_venda')}>
                   <NativeSelect value={form.ivaVenda} onChange={(e) => set('ivaVenda', e.target.value)}>
                     <option value="">— por definir —</option>
                     <option value="23">23%</option>

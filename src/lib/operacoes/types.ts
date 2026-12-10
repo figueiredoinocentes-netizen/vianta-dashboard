@@ -254,4 +254,6 @@ export interface Contrato {
   /** Comprovativo de emissão do crédito (bucket privado `faturas`). */
   comprovativo_credito?: string | null;
   comprovativo_credito_nome?: string | null;
+  /** Desconto comercial (€, c/ IVA) sobre o preço da ficha; valor_total já é o final. */
+  desconto_comercial?: number | string | null;
 }
