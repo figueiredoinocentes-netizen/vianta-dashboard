@@ -13,7 +13,6 @@ import {
   useMotoristas,
   useUpdateContratoField,
   useVendasContratos,
-  useVendasMargem,
 } from '@/hooks/useOperacoes';
 import { FONTES, TIPOS_CONTRATO as TIPOS, campoValor, dataPt, valorDe } from '@/lib/operacoes/contratos';
 import { FechoVenda } from './FechoVenda';
@@ -106,7 +105,7 @@ function DocFinanciamento({ contrato: c }: { contrato: Contrato }) {
   );
 }
 
-/** Tudo o que se sabe de um contrato: dados do contrato, cliente, lead, viatura, margem e movimentos. */
+/** Tudo o que se sabe de um contrato: dados do contrato, cliente, lead, viatura e movimentos. */
 export function ContratoDialog({
   contrato,
   onOpenChange,
@@ -122,7 +121,6 @@ export function ContratoDialog({
   const { data: motoristas = [] } = useMotoristas();
   const { data: clientes = [] } = useClientes();
   const { data: movs = [] } = useFinanceiro();
-  const { data: margens = [] } = useVendasMargem();
   const guardar = useUpdateContratoField();
   const leadIds = contrato?.ghl_opportunity_id ? [contrato.ghl_opportunity_id] : [];
   const { data: leads, isLoading: aCarregarLead, isError: erroLead } = useLeadsPorId(leadIds);
@@ -135,7 +133,6 @@ export function ContratoDialog({
         (x) => (c.cliente_id && x.id === c.cliente_id) || (c.ghl_contact_id && x.ghl_contact_id === c.ghl_contact_id),
       )
     : undefined;
-  const margem = c ? margens.find((m) => m.id === c.id) : undefined;
   const lead = leads?.[0];
   const movimentos = c
     ? movs.filter((m) => m.venda_id === c.id).sort((a, b) => (a.data || '').localeCompare(b.data || ''))
@@ -145,11 +142,6 @@ export function ContratoDialog({
         .filter((x) => x.id !== c.id && x.ghl_contact_id === c.ghl_contact_id)
         .sort((a, b) => (a.data_entrada || '').localeCompare(b.data_entrada || ''))
     : [];
-  const ltv = c?.ghl_contact_id
-    ? margens
-        .filter((m) => [c.id, ...outros.map((o) => o.id)].includes(m.id))
-        .reduce((s, m) => s + (vazio(m.margem_bruta) ? 0 : toNum(m.margem_bruta)), 0)
-    : null;
   const valor = c ? valorDe(c) : null;
   // Venda ainda por fechar: contrato de compra sem a venda registada no Financeiro.
   const porFechar = c?.tipo === 'compra' && !movimentos.some((m) => m.tipo === 'Venda');
@@ -355,24 +347,6 @@ export function ContratoDialog({
                     </Grelha>
                   </Bloco>
                 )}
-
-                <Bloco titulo="Margem">
-                  {margem ? (
-                    <Grelha>
-                      <Linha label="Receita s/ IVA">{euroOu(margem.receita_sem_iva)}</Linha>
-                      <Linha label="Custos atribuídos">{euroOu(margem.custos)}</Linha>
-                      <Linha label="Margem bruta (Vianta)" aviso={vazio(margem.margem_bruta)}>
-                        {vazio(margem.margem_bruta)
-                          ? margem.margem_falta || 'sem dados'
-                          : eur(toNum(margem.margem_bruta))}
-                      </Linha>
-                      {margem.estado === 'provisorio' && <Linha label="Estado">provisório (sem fatura validada)</Linha>}
-                      {ltv != null && <Linha label="LTV do cliente (soma das margens)">{eur(ltv)}</Linha>}
-                    </Grelha>
-                  ) : (
-                    <p className="text-xs text-muted-foreground">Sem dados de margem.</p>
-                  )}
-                </Bloco>
 
                 <Bloco titulo={`Movimentos ligados (${movimentos.length})`}>
                   {movimentos.length ? (
