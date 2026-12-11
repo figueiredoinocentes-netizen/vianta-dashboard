@@ -130,7 +130,18 @@ function MargemViatura({ r }: { r: ReturnType<typeof resumoCarro> }) {
       )}
       <div className="flex items-baseline justify-between border-t border-border pt-1 text-sm font-semibold">
         <span>Margem bruta (Vianta, s/ IVA)</span>
-        {r.semMargem ? <span className="text-amber-500">—</span> : <span className={tom(r.margem)}>{eur(r.margem)}</span>}
+        {r.semMargem ? (
+          <span className="text-amber-500">—</span>
+        ) : (
+          <span className={tom(r.margem)}>
+            {eur(r.margem)}
+            {r.receita ? (
+              <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                ({Math.round((r.margem / r.receita) * 100)}%)
+              </span>
+            ) : null}
+          </span>
+        )}
       </div>
       <div className="text-[11px] text-muted-foreground">
         Venda − compra − custos{r.investidor ? ' − comissão do investidor (sobre venda − compra − custos)' : ''}

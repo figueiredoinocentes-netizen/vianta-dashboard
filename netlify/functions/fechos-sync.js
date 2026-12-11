@@ -7,7 +7,7 @@
 import crypto from 'node:crypto';
 
 const SHEET_ID = '1s9ByVhHXQppWAQsZrgudw4d4GMdzR-qaK0ObPLdRejg';
-const DESDE = '2026-12-01';
+const DESDE = '2026-11-30'; // o import da sheet (30/11) não apanhou os fechos do fim desse dia
 const SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
 const PIPELINE = {
   aluguer: { tipo: 'aluguer', tipo_cliente: 'TVDE' },
