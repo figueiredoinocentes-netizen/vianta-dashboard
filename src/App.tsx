@@ -2,7 +2,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Dashboard from "./pages/Dashboard";
 import Marketing from "./pages/Marketing";
 import SalesFunnel from "./pages/SalesFunnel";
@@ -85,8 +85,10 @@ const App = () => (
             <Route path="/financeiro/fornecedores" element={<PPorConstruir titulo="Fornecedores" texto="Fichas de fornecedores (oficinas, PRIO, Via Verde, seguradoras), ligadas às faturas de custos que já existem em Movimentos." />} />
             <Route path="/rh/colaboradores" element={<PColaboradores />} />
             <Route path="/rh/organograma" element={<POrganograma />} />
-            <Route path="/admin/acessos" element={<PAcessos />} />
-            <Route path="/admin/cobertura" element={<MCobertura />} />
+            <Route path="/rh/perfis" element={<PAcessos />} />
+            <Route path="/rh/cobertura" element={<MCobertura />} />
+            <Route path="/admin/acessos" element={<Navigate to="/rh/perfis" replace />} />
+            <Route path="/admin/cobertura" element={<Navigate to="/rh/cobertura" replace />} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>

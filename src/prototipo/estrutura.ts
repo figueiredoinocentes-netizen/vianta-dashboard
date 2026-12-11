@@ -10,7 +10,7 @@ import { FileSignature,
 export type Grupo = 'Operações' | 'Fichas' | 'Relatórios' | 'Configuração';
 export interface Item { to: string; label: string; icon: LucideIcon; grupo?: Grupo; end?: boolean }
 export interface Modulo { id: ModuloId; label: string; sub: string; icon: LucideIcon; itens: Item[] }
-export type ModuloId = 'inicio' | 'comercial' | 'motoristas' | 'frota' | 'turismo' | 'investidores' | 'financeiro' | 'rh' | 'admin';
+export type ModuloId = 'inicio' | 'comercial' | 'motoristas' | 'frota' | 'turismo' | 'investidores' | 'financeiro' | 'rh';
 
 export const MODULOS: Modulo[] = [
   { id: 'inicio', icon: LayoutGrid, label: 'Início', sub: 'Tarefas e alertas', itens: [
@@ -58,13 +58,11 @@ export const MODULOS: Modulo[] = [
     { grupo: 'Fichas', to: '/financeiro/fornecedores', label: 'Fornecedores', icon: ShoppingCart },
     { grupo: 'Relatórios', to: '/financeiro/pl', label: 'P&L', icon: ChartNoAxesCombined },
   ] },
-  { id: 'rh', icon: IdCard, label: 'RH', sub: 'Equipa interna', itens: [
-    { grupo: 'Fichas', to: '/rh/colaboradores', label: 'Colaboradores', icon: IdCard },
-    { grupo: 'Fichas', to: '/rh/organograma', label: 'Organograma e cargos', icon: Network },
-  ] },
-  { id: 'admin', icon: Lock, label: 'Admin', sub: 'Plataforma', itens: [
-    { grupo: 'Configuração', to: '/admin/acessos', label: 'Utilizadores e acessos', icon: Lock },
-    { grupo: 'Configuração', to: '/admin/cobertura', label: 'Cobertura Frota360', icon: Grid3x3 },
+  { id: 'rh', icon: IdCard, label: 'RH e acessos', sub: 'Equipa, cargos e acessos', itens: [
+    { grupo: 'Fichas', to: '/rh/colaboradores', label: 'Colaboradores e acessos', icon: IdCard },
+    { grupo: 'Fichas', to: '/rh/organograma', label: 'Organograma', icon: Network },
+    { grupo: 'Configuração', to: '/rh/perfis', label: 'Perfis por cargo', icon: Lock },
+    { grupo: 'Configuração', to: '/rh/cobertura', label: 'Cobertura Frota360', icon: Grid3x3 },
   ] },
 ];
 
@@ -98,7 +96,7 @@ export interface Perfil {
 
 export const PERFIS: Perfil[] = [
   { id: 'direcao', cargo: 'CEO / Diretores', area: 'Direção', dadosSensiveis: true, verMargens: true, aprovaPagamentos: true,
-    acessos: { inicio: 'T', comercial: 'T', motoristas: 'T', frota: 'T', turismo: 'T', investidores: 'T', financeiro: 'T', rh: 'T', admin: 'T' } },
+    acessos: { inicio: 'T', comercial: 'T', motoristas: 'T', frota: 'T', turismo: 'T', investidores: 'T', financeiro: 'T', rh: 'T' } },
   { id: 'cfo', cargo: 'CFO', area: 'Direção', dadosSensiveis: true, verMargens: true, aprovaPagamentos: true,
     acessos: { inicio: 'V', comercial: 'V', motoristas: 'V', frota: 'V', turismo: 'V', investidores: 'T', financeiro: 'T', rh: 'V' },
     notas: { motoristas: 'aprova pagamentos' } },
@@ -125,7 +123,8 @@ export const PERFIS: Perfil[] = [
   { id: 'comercial-turismo', cargo: 'Comercial Turismo', area: 'Turismo', dadosSensiveis: false, verMargens: false, aprovaPagamentos: false,
     acessos: { inicio: 'V', turismo: 'E' }, notas: { turismo: 'serviços e parceiros' } },
   { id: 'admin', cargo: 'Administrador da plataforma', area: 'Plataforma', dadosSensiveis: false, verMargens: false, aprovaPagamentos: false,
-    acessos: { admin: 'T' }, notas: { admin: 'utilizadores e configurações; dados de negócio vêm dos outros cargos' } },
+    acessos: { rh: 'E' }, so: { rh: ['/rh/colaboradores', '/rh/perfis', '/rh/cobertura'] },
+    notas: { rh: 'utilizadores e perfis; sem contratos nem dados de negócio' } },
 ];
 
 export function modulosVisiveis(p: Perfil): Modulo[] {
@@ -143,3 +142,19 @@ export const gravarPerfil = (id: string) => {
   try { localStorage.setItem(CHAVE, id); } catch { /* sem localStorage */ }
   window.dispatchEvent(new Event('vianta-perfil'));
 };
+
+// ── Colaboradores: cada pessoa tem um ou mais cargos; o acesso é a soma dos perfis ──
+const ORDEM: Record<string, number> = { V: 1, E: 2, T: 3 };
+export function somarPerfis(ids: string[]): Pick<Perfil, 'acessos' | 'dadosSensiveis' | 'verMargens' | 'aprovaPagamentos'> {
+  const ps = PERFIS.filter((p) => ids.includes(p.id));
+  const acessos: Partial<Record<ModuloId, Nivel>> = {};
+  for (const p of ps)
+    for (const [m, n] of Object.entries(p.acessos) as [ModuloId, Nivel][])
+      if (n && (!acessos[m] || ORDEM[n] > ORDEM[acessos[m]!])) acessos[m] = n;
+  return {
+    acessos,
+    dadosSensiveis: ps.some((p) => p.dadosSensiveis),
+    verMargens: ps.some((p) => p.verMargens),
+    aprovaPagamentos: ps.some((p) => p.aprovaPagamentos),
+  };
+}
