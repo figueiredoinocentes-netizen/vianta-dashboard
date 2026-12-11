@@ -3,7 +3,7 @@
 // a partir de DESDE vira um contrato (oportunidade + tipo), se ainda não existir. O resto
 // (valor, carro, tipo de cliente) completa-se à mão no dashboard (Vendas → Contratos).
 // O histórico até DESDE veio da sheet "Base de Dados Aquisição" (importação de 2026-11-30).
-// Agendada de hora a hora (netlify.toml). Só cria, nunca altera nem apaga.
+// Agendada de minuto a minuto (netlify.toml). Só cria, nunca altera nem apaga.
 import crypto from 'node:crypto';
 
 const SHEET_ID = '1s9ByVhHXQppWAQsZrgudw4d4GMdzR-qaK0ObPLdRejg';
