@@ -28,18 +28,18 @@ export interface LinhaDef {
 }
 
 export const LINHAS: LinhaDef[] = [
-  { id: 'plataformas', nome: 'Plataformas', grupo: 'rendimentos', fonte: 'Ficheiros da Uber e Bolt (faturação Dos Inocentes a clientes). Hoje: faturas emitidas com centro TVDE.', porLigar: true },
+  { id: 'plataformas', nome: 'Plataformas', grupo: 'rendimentos', fonte: 'Rendimento bruto mensal da Uber e da Bolt (portais das plataformas), sem IVA, registado com a natureza "Rendimento de plataformas" (tipo Receita, centro TVDE). Mais as faturas emitidas com centro TVDE.' },
   { id: 'garagem', nome: 'Garagem', grupo: 'rendimentos', fonte: 'Vendas e outros proveitos da Gestão de Frota, validados com as faturas emitidas (centro Stand).' },
   { id: 'turismo', nome: 'Turismo', grupo: 'rendimentos', fonte: 'Faturas emitidas do Turismo (centro Turismo).' },
   { id: 'custo_vendas', nome: 'Custo das vendas', grupo: 'gastos', fonte: 'Valor de compra e custos da viatura (Gestão de Frota), das viaturas vendidas no período.' },
   { id: 'pessoal', nome: 'Pessoal', grupo: 'gastos', fonte: 'Recibos verdes / faturas e mapa de ordenados (natureza "Pessoal"), imputados por pessoa.', naturezas: ['Pessoal'] },
-  { id: 'motoristas', nome: 'Motoristas', grupo: 'gastos', fonte: 'Pagamentos a motoristas (Gestão de Motoristas; para já manual).', naturezas: ['Pagamento a motoristas'], porLigar: true },
-  { id: 'comissoes_investidores', nome: 'Comissões a investidores', grupo: 'gastos', fonte: 'Venda de viatura de investidor: % do investidor (ficha da viatura) sobre a margem da venda, calculada automaticamente. Pagamentos registados com a natureza "Comissão a investidores" também entram. A parte do investidor no aluguer ainda não está ligada.', naturezas: ['Comissão a investidores'], porLigar: true },
-  { id: 'comissoes_plataformas', nome: 'Comissões a plataformas', grupo: 'gastos', fonte: 'Faturas de comissão da Uber (semanais) e da Bolt (mensais), pasta Drive TVDE/Faturas comissões 2026, registadas no Financeiro com a natureza "Comissão de plataformas" (centro TVDE, pela data da fatura).', naturezas: ['Comissão de plataformas'] },
+  { id: 'motoristas', nome: 'Motoristas', grupo: 'gastos', fonte: 'Repasse mensal a motoristas (Frota360), registado com a natureza "Pagamento a motoristas". É o líquido que o motorista recebe, já sem combustível, energia e portagens.', naturezas: ['Pagamento a motoristas'] },
+  { id: 'comissoes_investidores', nome: 'Comissões a investidores', grupo: 'gastos', fonte: 'Venda de viatura de investidor: % do investidor (ficha da viatura) sobre a margem da venda, calculada automaticamente. Pagamentos registados com a natureza "Comissão a investidores" também entram. Repasse mensal a proprietários das viaturas (Frota360) também entra por esta natureza.', naturezas: ['Comissão a investidores'] },
+  { id: 'comissoes_plataformas', nome: 'Comissões a plataformas', grupo: 'gastos', fonte: 'Comissão mensal descontada pela Uber e pela Bolt nos portais, natureza "Comissão de plataformas". As faturas de comissão ficam registadas com a natureza "Comissão de plataformas (fatura)" só como documento: não contam no P&L.', naturezas: ['Comissão de plataformas'] },
   { id: 'seguros', nome: 'Seguros', grupo: 'gastos', fonte: 'Prémios anuais/mensais, com % a imputar estimada.', naturezas: ['Seguro'], imputavel: true },
-  { id: 'combustiveis', nome: 'Combustíveis', grupo: 'gastos', fonte: 'Ficheiro Prio (ou manual), com % a imputar estimada.', naturezas: ['Combustível / Energia'], imputavel: true },
+  { id: 'combustiveis', nome: 'Combustíveis', grupo: 'gastos', fonte: 'Faturas MyPrio (combustível e energia): mensal a partir da conciliação por fornecedor do Frota360, ou a fatura registada. Com % a imputar estimada.', naturezas: ['Combustível / Energia'], imputavel: true },
   { id: 'manutencao', nome: 'Manutenção', grupo: 'gastos', fonte: 'Gestão de Frota (ou pasta de documentos validados).', naturezas: ['Manutenção', 'Preparação', 'Pneus', 'Avaria'] },
-  { id: 'portagens', nome: 'Portagens', grupo: 'gastos', fonte: 'Gestão de Motoristas (manual, com imputação estimada).', naturezas: ['Portagens e estacionamento'], imputavel: true },
+  { id: 'portagens', nome: 'Portagens', grupo: 'gastos', fonte: 'Via Verde: mensal a partir da conciliação por fornecedor do Frota360, ou o extrato registado. Com imputação estimada.', naturezas: ['Portagens e estacionamento'], imputavel: true },
   { id: 'outros', nome: 'Outros pagamentos', grupo: 'gastos', fonte: 'Imputação manual ou pasta de documentos validados (todas as outras naturezas).' },
 ];
 
@@ -82,11 +82,18 @@ const eArea = (c: string | null | undefined): c is Area => (AREAS as readonly st
 const anulada = (m: Movimento) => (m.descricao || '').startsWith('[ANULADA]');
 const eSaft = (m: Movimento) => (m.n_documento || '').startsWith('SAFT ');
 const eVendaViatura = (m: Movimento) => m.tipo === 'Venda' && !eSaft(m) && toNum(m.valor) > 0;
+/** Natureza do rendimento bruto mensal da Uber e da Bolt (portais), tipo Receita, centro TVDE. */
+export const NATUREZA_RENDIMENTO_PLATAFORMAS = 'Rendimento de plataformas';
+const eRendimentoPlataformas = (m: Movimento) =>
+  m.tipo === 'Receita' && norm(m.categoria) === norm(NATUREZA_RENDIMENTO_PLATAFORMAS) && !anulada(m) && toNum(m.valor) > 0;
+/** Fatura de comissão das plataformas guardada só como documento: a comissão entra pelo valor descontado nos portais. */
+export const NATUREZA_COMISSAO_FATURADA = 'Comissão de plataformas (fatura)';
+const eSoDocumento = (m: Movimento) => norm(m.categoria) === norm(NATUREZA_COMISSAO_FATURADA);
 /** Fatura emitida (linha SAF-T) que conta como receita. */
 export const eReceitaSaft = (m: Movimento) => eSaft(m) && m.tipo !== 'Venda' && !anulada(m) && toNum(m.valor) > 0;
-export const eReceita = (m: Movimento) => eReceitaSaft(m) || eVendaViatura(m);
+export const eReceita = (m: Movimento) => eReceitaSaft(m) || eVendaViatura(m) || eRendimentoPlataformas(m);
 export const eGasto = (m: Movimento) =>
-  !eSaft(m) && m.tipo !== 'Compra' && (toNum(m.valor) < 0 || (toNum(m.valor) === 0 && (m.tipo === 'Custo' || m.tipo === 'Despesa')));
+  !eSaft(m) && m.tipo !== 'Compra' && !eSoDocumento(m) && (toNum(m.valor) < 0 || (toNum(m.valor) === 0 && (m.tipo === 'Custo' || m.tipo === 'Despesa')));
 
 /** Reparte um valor pelas áreas segundo as %; o que não somar 100% fica por imputar. */
 function repartir(valor: number, pct: Pct, alvo: (a: Area, v: number, p: number) => void): number {
