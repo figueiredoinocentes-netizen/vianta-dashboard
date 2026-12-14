@@ -10,7 +10,7 @@ import { FONTES, FONTE_SLOT_COMPRA, dataPt, fonteDaLead } from '@/lib/operacoes/
 import { eur, ivaVenda, toNum } from '@/lib/operacoes/custos';
 import { nomeCarro } from '@/lib/operacoes/identidadeViatura';
 import type { Contrato } from '@/lib/operacoes/types';
-import { gravarCampos, numOuNull, round2 } from '@/lib/operacoes/vendaDetalhes';
+import { gravarCampos, numOuNull, round2, valoresVenda } from '@/lib/operacoes/vendaDetalhes';
 import type { Lead } from '@/lib/leads';
 import { cn } from '@/lib/utils';
 
@@ -79,7 +79,6 @@ export function FechoVenda({ contrato: c, lead }: { contrato: Contrato; lead?: L
   const data = c.data_entrada?.slice(0, 10) || new Date().toISOString().slice(0, 10);
   const desc = toNum(desconto);
   const t = precoFicha != null ? round2(precoFicha - desc) : 0;
-  const semIva = ivaFicha == null || !t ? null : round2(t / (1 + ivaFicha / 100));
 
   async function gravar() {
     if (!titularNome) return toast.error('Indique o titular da fatura/crédito.');
@@ -102,8 +101,9 @@ export function FechoVenda({ contrato: c, lead }: { contrato: Contrato; lead?: L
       await gravarCampos('vendas', c.id, {
         carro_id: carro.id,
         data_saida: data,
+        // Único valor do ticket. O valor faturado só se grava se a fatura for de outro valor (Dados da venda).
         valor_total: round2(t),
-        valor_faturado: round2(t),
+        valor_faturado: null,
         desconto_comercial: desc > 0 ? round2(desc) : null,
         fonte,
         tipo_cliente: tipoCliente,
@@ -125,10 +125,8 @@ export function FechoVenda({ contrato: c, lead }: { contrato: Contrato; lead?: L
         descricao: `Venda da viatura ${[carro.matricula, nomeCarro(carro)].filter(Boolean).join(' · ')}`,
         contraparte: titularNome,
         centro_custo: 'Stand',
-        valor: round2(t),
-        valor_sem_iva: semIva,
-        // Sem IVA na ficha, o valor s/ IVA fica por indicar: o Financeiro mostra o aviso e pede-o ao validar.
-        iva: semIva == null ? null : round2(t - semIva),
+        // Provisório: segue o valor do contrato até se associar a fatura.
+        ...valoresVenda(t, ivaFicha),
         ghl_lead_id: c.ghl_opportunity_id || null,
         estado_validacao: 'provisorio',
       });

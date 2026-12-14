@@ -1,5 +1,5 @@
 import { createCentral, updateCentralField } from '@/lib/operacoes/central';
-import { NATUREZA_COMISSAO_FINANCIAMENTO, toNum } from '@/lib/operacoes/custos';
+import { NATUREZA_COMISSAO_FINANCIAMENTO, ivaVenda, toNum } from '@/lib/operacoes/custos';
 import { nomeCarro } from '@/lib/operacoes/identidadeViatura';
 import type { Carro, Cliente, Contrato, ExtracaoCliente, Movimento } from '@/lib/operacoes/types';
 
@@ -38,6 +38,43 @@ export function corpoComissaoFinanciamento(carro: Carro, vendaId: number | null,
 
 export const registarComissaoFinanciamento = (...args: Parameters<typeof corpoComissaoFinanciamento>) =>
   createCentral<Movimento>('financeiro', corpoComissaoFinanciamento(...args));
+
+/**
+ * Valores do movimento de venda a partir do valor real (c/ IVA) e da taxa de IVA da ficha.
+ * Sem taxa (null), o s/ IVA fica por indicar: o Financeiro mostra o aviso e pede-o ao validar.
+ */
+export function valoresVenda(total: number, ivaPct: number | null) {
+  const valor = round2(total);
+  const semIva = ivaPct == null ? null : round2(valor / (1 + ivaPct / 100));
+  return { valor, valor_sem_iva: semIva, iva: semIva == null ? null : round2(valor - semIva) };
+}
+
+/**
+ * Valor faturado efetivo: o registado quando a fatura é de outro valor (ex.: só o financiado);
+ * vazio = igual ao valor real da venda (`valor_total`), que é o único valor do ticket.
+ */
+export const valorFaturadoDe = (c: Pick<Contrato, 'valor_total' | 'valor_faturado'>) =>
+  c.valor_faturado != null && c.valor_faturado !== '' ? toNum(c.valor_faturado) : toNum(c.valor_total);
+
+/** Movimentos de venda ainda provisórios (sem fatura) de um contrato: são os que seguem o valor do contrato. */
+export const vendasProvisorias = (movs: Movimento[], contratoId: number) =>
+  movs.filter((m) => m.venda_id === contratoId && m.tipo === 'Venda' && m.estado_validacao === 'provisorio');
+
+/**
+ * O valor real da venda vive só no contrato (`vendas.valor_total`). O movimento de venda provisório
+ * no Financeiro acompanha-o; depois de validado com a fatura, manda a fatura e não se mexe.
+ */
+export async function sincronizarVendaProvisoria(movs: Movimento[], contratoId: number, total: number, carro?: Carro) {
+  const ivaPct = carro ? ivaVenda(carro) : null;
+  const novos = valoresVenda(total, ivaPct);
+  for (const m of vendasProvisorias(movs, contratoId)) {
+    for (const [k, v] of Object.entries(novos)) {
+      const atual = m[k as keyof Movimento];
+      const igual = v == null ? atual == null || atual === '' : atual != null && atual !== '' && round2(toNum(atual)) === v;
+      if (!igual) await updateCentralField('financeiro', m.id, k, v);
+    }
+  }
+}
 
 /** Grava vários campos de um registo, um a um (a API só aceita PUT por campo). */
 export async function gravarCampos(type: 'vendas' | 'clientes' | 'carros', id: number, campos: Record<string, unknown>) {
