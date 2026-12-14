@@ -25,6 +25,7 @@ import FinanceiroFaturas from "./pages/financeiro/FinanceiroFaturas";
 import FinanceiroPL from "./pages/financeiro/FinanceiroPL";
 import PFecho, { Onboarding as POnboarding } from './prototipo/comercial/Fecho';
 import PCrm from './prototipo/comercial/Crm';
+import PPropostas from './prototipo/comercial/Propostas';
 import { PrototipoSolto } from "./prototipo/motoristas/ui";
 import MRegras from "./prototipo/motoristas/Regras";
 import { Inicio as PInicio, Acessos as PAcessos, Organograma as POrganograma, Colaboradores as PColaboradores, PorConstruir as PPorConstruir } from "./prototipo/Modulos";
@@ -54,6 +55,7 @@ const App = () => (
           <Route path="/planeamento" element={<Planeamento />} />
           <Route path="/stock" element={<Stock />} />
           <Route path="/contratos" element={<Contratos />} />
+          <Route path="/propostas" element={<PPropostas />} />
           <Route path="/assistente" element={<Assistant />} />
           <Route path="/configuracoes" element={<Configuracoes />} />
           <Route path="/aios" element={<AiosPage />} />
