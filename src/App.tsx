@@ -10,7 +10,6 @@ import Assistant from "./pages/Assistant";
 import Configuracoes from "./pages/Configuracoes";
 import Planeamento from "./pages/Planeamento";
 import Stock from "./pages/Stock";
-import Contratos from './pages/Contratos';
 import NotFound from "./pages/NotFound";
 import OperacoesLayout from "./pages/operacoes/OperacoesLayout";
 import AiosPage from "./pages/AiosPage";
@@ -26,6 +25,7 @@ import FinanceiroPL from "./pages/financeiro/FinanceiroPL";
 import PFecho, { Onboarding as POnboarding } from './prototipo/comercial/Fecho';
 import PCrm from './prototipo/comercial/Crm';
 import PPropostas from './prototipo/comercial/Propostas';
+import PFechos from './prototipo/fechos/Fechos';
 import { PrototipoSolto } from "./prototipo/motoristas/ui";
 import MRegras from "./prototipo/motoristas/Regras";
 import { Inicio as PInicio, Acessos as PAcessos, Organograma as POrganograma, Colaboradores as PColaboradores, PorConstruir as PPorConstruir } from "./prototipo/Modulos";
@@ -54,7 +54,7 @@ const App = () => (
           <Route path="/funil" element={<SalesFunnel />} />
           <Route path="/planeamento" element={<Planeamento />} />
           <Route path="/stock" element={<Stock />} />
-          <Route path="/contratos" element={<Contratos />} />
+          <Route path="/contratos" element={<PFechos />} />
           <Route path="/propostas" element={<PPropostas />} />
           <Route path="/assistente" element={<Assistant />} />
           <Route path="/configuracoes" element={<Configuracoes />} />
