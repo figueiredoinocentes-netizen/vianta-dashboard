@@ -107,12 +107,16 @@ export function FechoVenda({ contrato: c, lead }: { contrato: Contrato; lead?: L
       return toast.error('A viatura não tem preço de venda na ficha: tem de ser preenchido em Operações.');
     if (desc < 0 || t <= 0) return toast.error('O desconto comercial não pode ser negativo nem maior que o preço.');
     if (!fonte) return toast.error('Escolha a fonte.');
+    // Tudo obrigatório exceto desconto comercial, entrada inicial e comissão da financeira (decidido 2026-12-14).
     if (!slot) return toast.error('Indique se o cliente fica em slot.');
+    if (slot === 'sim' && !(toNum(slotSemanal) > 0)) return toast.error('Indique o valor do slot (€/semana).');
     if (!credito) return toast.error('Indique se a venda é com crédito.');
     if (credito === 'sim') {
       if (!(toNum(prestacao) > 0)) return toast.error('Indique o valor da prestação final.');
       if (!(toNum(prazo) > 0)) return toast.error('Indique o prazo do crédito (meses).');
+      if (!comprovativo) return toast.error('Anexe o comprovativo do crédito.');
       if (comissao > 0 && comIva === '') return toast.error('Escolha o IVA da comissão da financeira (0% ou 23%).');
+      if (comissao > 0 && !financeira.trim()) return toast.error('Indique a financeira da comissão.');
     }
     setAGuardar(true);
     try {
@@ -290,7 +294,7 @@ export function FechoVenda({ contrato: c, lead }: { contrato: Contrato; lead?: L
           )}
           {ivaFicha != null && <p className="mt-1 text-[11px] text-muted-foreground">IVA {ivaFicha}%</p>}
         </F>
-        <F label="Desconto comercial (€)">
+        <F label="Desconto comercial (€) · opcional">
           <Input
             className={cls}
             inputMode="decimal"
@@ -321,7 +325,7 @@ export function FechoVenda({ contrato: c, lead }: { contrato: Contrato; lead?: L
           </NativeSelect>
           {c.fonte && <p className="mt-1 text-[11px] text-muted-foreground">No CRM: {c.fonte}</p>}
         </F>
-        <F label="Entrada inicial (€)">
+        <F label="Entrada inicial (€) · opcional">
           <Input className={cls} inputMode="decimal" value={entrada} onChange={(e) => setEntrada(e.target.value)} />
         </F>
         <F label="Com crédito?" falta={!credito}>
@@ -351,7 +355,7 @@ export function FechoVenda({ contrato: c, lead }: { contrato: Contrato; lead?: L
               onChange={(e) => setPrazo(e.target.value)}
             />
           </F>
-          <F label="Comprovativo do crédito (intermediário)">
+          <F label="Comprovativo do crédito (intermediário)" falta={!comprovativo}>
             <Input
               type="file"
               accept="application/pdf,image/*"
@@ -359,7 +363,7 @@ export function FechoVenda({ contrato: c, lead }: { contrato: Contrato; lead?: L
               onChange={(e) => setComprovativo(e.target.files?.[0] || null)}
             />
           </F>
-          <F label="Comissão da financeira (% do valor da venda)">
+          <F label="Comissão da financeira (% do valor da venda) · opcional">
             <Input className={cls} inputMode="decimal" value={comPct} onChange={(e) => setComPct(e.target.value)} />
             {comissao > 0 && (
               <p className="mt-1 text-[11px] text-muted-foreground">
@@ -376,7 +380,7 @@ export function FechoVenda({ contrato: c, lead }: { contrato: Contrato; lead?: L
                   <option value="0">0%</option>
                 </NativeSelect>
               </F>
-              <F label="Financeira">
+              <F label="Financeira" falta={!financeira.trim()}>
                 <Input className={cls} value={financeira} onChange={(e) => setFinanceira(e.target.value)} />
               </F>
             </>
@@ -397,7 +401,7 @@ export function FechoVenda({ contrato: c, lead }: { contrato: Contrato; lead?: L
           </NativeSelect>
         </F>
         {slot === 'sim' && (
-          <F label="Valor do slot (€/semana)">
+          <F label="Valor do slot (€/semana)" falta={!(toNum(slotSemanal) > 0)}>
             <Input
               className={cls}
               inputMode="decimal"
