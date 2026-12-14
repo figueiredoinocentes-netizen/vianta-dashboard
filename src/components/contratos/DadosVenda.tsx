@@ -14,13 +14,14 @@ import {
   valorComissaoFinanciamento,
 } from '@/lib/operacoes/vendaDetalhes';
 import { ClienteVenda } from './ClienteVenda';
-import { Field, NativeSelect } from './shared';
+import { Field, NativeSelect } from '@/components/operacoes/shared';
 
 const str = (v: unknown) => (v == null ? '' : String(v));
 
 /**
  * Dados da venda já registada (contrato de compra): valor real vs. valor faturado, entrada inicial,
- * comissão do financiamento e cliente. Aba Custos da ficha da viatura.
+ * comissão do financiamento e cliente. Só do lado das vendas: contrato (Contratos) e venda no Financeiro.
+ * As Operações só registam custos.
  */
 export function DadosVenda({ carro, contrato, movs }: { carro: Carro; contrato: Contrato; movs: Movimento[] }) {
   const qc = useQueryClient();

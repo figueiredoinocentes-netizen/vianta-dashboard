@@ -16,6 +16,7 @@ import {
 } from '@/hooks/useOperacoes';
 import { fontesDoContrato, TIPOS_CONTRATO as TIPOS, campoValor, dataPt, valorDe } from '@/lib/operacoes/contratos';
 import { FechoVenda } from './FechoVenda';
+import { DadosVenda } from './DadosVenda';
 import { eur, toNum } from '@/lib/operacoes/custos';
 import { nomeCarro } from '@/lib/operacoes/identidadeViatura';
 import type { Contrato } from '@/lib/operacoes/types';
@@ -329,8 +330,25 @@ export function ContratoDialog({
                   </Bloco>
                 )}
 
-                {c.tipo === 'compra' && !porFechar && (
+                {/* Dados da venda: editam-se aqui (e no Financeiro), nunca nas Operações. */}
+                {c.tipo === 'compra' && !porFechar && carro && (
+                  <>
+                    <DadosVenda carro={carro} contrato={c} movs={movs.filter((m) => m.carro_id === carro.id)} />
+                    <Bloco titulo="Financiamento">
+                      <Grelha>
+                        {!vazio(c.desconto_comercial) && (
+                          <Linha label="Desconto comercial">{euroOu(c.desconto_comercial)}</Linha>
+                        )}
+                        <DocFinanciamento contrato={c} />
+                      </Grelha>
+                    </Bloco>
+                  </>
+                )}
+                {c.tipo === 'compra' && !porFechar && !carro && (
                   <Bloco titulo="Dados da venda">
+                    <p className="text-xs text-amber-500">
+                      Escolha a viatura vendida (bloco Viatura) para editar os dados da venda e a ficha do cliente.
+                    </p>
                     <Grelha>
                       <Linha label="Valor faturado (c/ IVA)">{euroOu(c.valor_faturado)}</Linha>
                       <Linha label="Entrada inicial / outro valor">

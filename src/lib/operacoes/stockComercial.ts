@@ -2,8 +2,11 @@ import type { Carro } from './types';
 
 export type GestaoComercial = 'Venda' | 'Aluguer';
 
-/** No painel Vendas o comercial só altera os estados próprios do ciclo de venda. */
-export const ESTADOS_EDITAVEIS_VENDA = ['Para Venda', 'Acordo Verbal', 'Vendido'] as const;
+/**
+ * No painel Vendas o comercial só altera os estados próprios do ciclo de venda.
+ * "Vendido" não: dá-se pelo fecho da venda no contrato (Contratos), que regista a venda no Financeiro.
+ */
+export const ESTADOS_EDITAVEIS_VENDA = ['Para Venda', 'Acordo Verbal'] as const;
 
 const ESTADOS_VISIVEIS = [
   'Para Venda',

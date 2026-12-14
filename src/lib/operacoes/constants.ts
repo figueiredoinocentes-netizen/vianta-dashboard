@@ -12,6 +12,14 @@ export const STATUSES = [
   'Vendido',
 ] as const;
 
+/**
+ * "Vendido" só se dá pelo fecho da venda no contrato (Contratos → Fechar venda), que regista a venda
+ * no Financeiro. Nas outras vistas não se escolhe à mão; uma viatura já vendida mantém o estado.
+ */
+export const ESTADO_VENDIDO = 'Vendido';
+export const estadoEscolhivel = (estado: string, atual: string | null | undefined) =>
+  estado !== ESTADO_VENDIDO || atual === ESTADO_VENDIDO;
+
 export const COMBUSTIVEIS = ['Elétrico', 'Gasóleo/Diesel', 'Gasolina', 'GPL', 'Híbrido'] as const;
 
 export const CATEGORIAS_ARMAZEM = [

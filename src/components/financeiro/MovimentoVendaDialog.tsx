@@ -10,7 +10,7 @@ import type { Carro, Movimento } from '@/lib/operacoes/types';
 import { contratoDaViatura } from '@/lib/operacoes/vendaDetalhes';
 import { ePdf } from '@/lib/financeiro';
 import { useLeadsPorId } from '@/lib/leads';
-import { DadosVenda } from '@/components/operacoes/DadosVenda';
+import { DadosVenda } from '@/components/contratos/DadosVenda';
 import { FaturaEmbed } from './FaturaPreview';
 import { Validar } from './VendasViaturas';
 

@@ -14,6 +14,7 @@ import {
   COMBUSTIVEIS,
   DOC_KEYWORDS,
   STATUSES,
+  estadoEscolhivel,
   getChecklistGroups,
   normalizeText,
 } from '@/lib/operacoes/constants';
@@ -36,7 +37,6 @@ import {
   useUpdateCarroField,
   errorMessage,
 } from '@/hooks/useOperacoes';
-import { ClienteDialog } from './ClienteDialog';
 import { ChecklistViatura } from './ChecklistViatura';
 import { SinistrosViatura } from './SinistrosViatura';
 import { DeclaracaoCirculacao } from './DeclaracaoCirculacao';
@@ -212,7 +212,6 @@ function Body({
   const [tab, setTab] = useState<VehicleTab>(tabInicial);
   const [form, setForm] = useState<Form>(() => formFromCarro(carro));
   const [saving, setSaving] = useState<'idle' | 'saving'>('idle');
-  const [clienteOpen, setClienteOpen] = useState(false);
 
   const { data: investidores = [] } = useInvestidores();
   const { data: clientes = [] } = useClientes();
@@ -544,7 +543,11 @@ function Body({
             </Field>
             <Field label="Estado">
               <NativeSelect value={form.estado} onChange={(e) => set('estado', e.target.value)}>
-                {STATUSES.filter((st) => st !== 'Acordo Verbal' || (form.gestao !== 'Aluguer' && form.gestao !== 'Slot')).map((st) => (
+                {STATUSES.filter(
+                  (st) =>
+                    estadoEscolhivel(st, carro.estado) &&
+                    (st !== 'Acordo Verbal' || (form.gestao !== 'Aluguer' && form.gestao !== 'Slot')),
+                ).map((st) => (
                   <option key={st}>{st}</option>
                 ))}
               </NativeSelect>
@@ -568,8 +571,8 @@ function Body({
               <Input type="date" value={form.dataCompra} onChange={(e) => set('dataCompra', e.target.value)} />
             </Field>
             {form.estado === 'Vendido' && (
-              <Field label="Data de venda">
-                <Input type="date" value={form.dataVenda} onChange={(e) => set('dataVenda', e.target.value)} />
+              <Field label="Data de venda · do contrato">
+                <Input type="date" value={form.dataVenda} readOnly disabled title="Vem do fecho da venda no contrato (Contratos)" />
               </Field>
             )}
 
@@ -589,31 +592,13 @@ function Body({
               </Field>
             )}
             {form.estado === 'Vendido' && (
-              <Field label="Cliente (comprador)" className="sm:col-span-2">
-                <div className="flex gap-2">
-                  <NativeSelect
-                    className="flex-1"
-                    value={form.clienteId}
-                    onChange={(e) => set('clienteId', e.target.value)}
-                  >
-                    <option value="">Selecionar</option>
-                    {[...clientes]
-                      .sort((a, b) => a.nome.localeCompare(b.nome))
-                      .map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.nome}
-                        </option>
-                      ))}
-                  </NativeSelect>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    title="Novo cliente"
-                    onClick={() => setClienteOpen(true)}
-                  >
-                    + Novo
-                  </Button>
-                </div>
+              <Field label="Cliente (comprador) · do contrato" className="sm:col-span-2">
+                <Input
+                  value={clientes.find((c) => String(c.id) === form.clienteId)?.nome || '—'}
+                  readOnly
+                  disabled
+                  title="O cliente define-se no fecho da venda, em Contratos"
+                />
               </Field>
             )}
           </div>
@@ -828,14 +813,6 @@ function Body({
           </div>
         </div>
       </form>
-
-      <ClienteDialog
-        open={clienteOpen}
-        onOpenChange={setClienteOpen}
-        onSaved={(newId) => {
-          if (newId) set('clienteId', String(newId));
-        }}
-      />
     </>
   );
 }
