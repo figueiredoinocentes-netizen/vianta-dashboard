@@ -57,6 +57,7 @@ const EMPTY = {
   precoAluguer: '',
   precoCompra: '',
   aquisicao: '',
+  ivaVenda: '',
 };
 
 
@@ -105,6 +106,7 @@ export function NovaViaturaDialog({
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     if (!form.aquisicao) return toast.error('Escolha se a viatura é de compra ou de consignação.');
+    if (form.ivaVenda === '') return toast.error('Escolha o IVA da venda (23% ou 0%).');
     const comissao = lerComissaoInvestidor(form.tipoComissao, form.pctInvestidor, form.valorComissao);
     if (form.proprietario === 'Investidor' && 'erro' in comissao) return toast.error(comissao.erro);
     // Uma viatura nova não tem ficha: só pode nascer em preparação e é lá que se
@@ -150,6 +152,7 @@ export function NovaViaturaDialog({
         preco_compra: compra ? String(semIva) : form.precoCompra || null,
         data_compra: compra ? fc.data || null : null,
         aquisicao: form.aquisicao,
+        iva_venda: Number(form.ivaVenda),
         valor_aluguer_semanal: form.precoAluguer || null,
       });
       const novoId = rows[0]?.id;
@@ -305,6 +308,13 @@ export function NovaViaturaDialog({
                 <option value="">— escolher —</option>
                 <option value="Compra">Compra (com fatura de compra)</option>
                 <option value="Consignação">Consignação</option>
+              </NativeSelect>
+            </Field>
+            <Field label="IVA da venda" required>
+              <NativeSelect required value={form.ivaVenda} onChange={(e) => set('ivaVenda', e.target.value)}>
+                <option value="">— escolher —</option>
+                <option value="23">23%</option>
+                <option value="0">0%</option>
               </NativeSelect>
             </Field>
             {compra && (

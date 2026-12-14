@@ -10,7 +10,7 @@ import type { Carro, Movimento } from '@/lib/operacoes/types';
 import { contratoDaViatura } from '@/lib/operacoes/vendaDetalhes';
 import { ePdf } from '@/lib/financeiro';
 import { useLeadsPorId } from '@/lib/leads';
-import { DadosVenda } from '@/components/operacoes/DadosVenda';
+import { DadosVenda } from '@/components/contratos/DadosVenda';
 import { FaturaEmbed } from './FaturaPreview';
 import { Validar } from './VendasViaturas';
 
@@ -190,7 +190,7 @@ export function MovimentoVendaDialog({
                     ? `Validada a ${dataPt(m.validado_em)} com a fatura ${m.n_documento || '—'}.`
                     : 'Provisória: registada no fecho do negócio, valida-se no fecho do mês ao associar a fatura de venda.'}
                 </p>
-                {aValidar && <Validar m={m} movs={movs} onFechar={() => setAValidar(false)} />}
+                {aValidar && <Validar m={m} movs={movs} carro={carro} onFechar={() => setAValidar(false)} />}
               </Bloco>
             )}
 

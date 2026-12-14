@@ -3,8 +3,6 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { useCentralWrites, useFinanceiro, useVendasContratos } from '@/hooks/useOperacoes';
 import { NovoMovimento } from './NovoMovimento';
-import { RegistarVenda } from './RegistarVenda';
-import { DadosVenda } from './DadosVenda';
 import { contratoDaViatura } from '@/lib/operacoes/vendaDetalhes';
 import { eur, ivaVenda, precoCompraFatura, precoVendaSemIva, resumoCarro, toNum } from '@/lib/operacoes/custos';
 import type { Carro, Movimento } from '@/lib/operacoes/types';
@@ -130,7 +128,18 @@ function MargemViatura({ r }: { r: ReturnType<typeof resumoCarro> }) {
       )}
       <div className="flex items-baseline justify-between border-t border-border pt-1 text-sm font-semibold">
         <span>Margem bruta (Vianta, s/ IVA)</span>
-        {r.semMargem ? <span className="text-amber-500">—</span> : <span className={tom(r.margem)}>{eur(r.margem)}</span>}
+        {r.semMargem ? (
+          <span className="text-amber-500">—</span>
+        ) : (
+          <span className={tom(r.margem)}>
+            {eur(r.margem)}
+            {r.receita ? (
+              <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                ({Math.round((r.margem / r.receita) * 100)}%)
+              </span>
+            ) : null}
+          </span>
+        )}
       </div>
       <div className="text-[11px] text-muted-foreground">
         Venda − compra − custos{r.investidor ? ' − comissão do investidor (sobre venda − compra − custos)' : ''}
@@ -160,7 +169,6 @@ export function ContasViatura({ carro }: { carro: Carro }) {
   const { data: contratos = [] } = useVendasContratos();
   const { create } = useCentralWrites('financeiro');
   const [aRegistar, setARegistar] = useState(false);
-  const [aVender, setAVender] = useState(false);
   if (isLoading) return <p className="py-6 text-sm text-muted-foreground">A carregar contas…</p>;
 
   const ms = movs.filter((m) => m.carro_id === carro.id);
@@ -226,17 +234,20 @@ export function ContasViatura({ carro }: { carro: Carro }) {
         </p>
       )}
 
-      {contrato && <DadosVenda carro={carro} contrato={contrato} movs={ms} />}
-
-      {!faturasVenda.length && (carro.tipo_gestao || '').includes('Venda') && (
-        aVender ? (
-          <RegistarVenda carro={carro} onFechar={() => setAVender(false)} />
-        ) : (
-          <div className="flex justify-end">
-            <Button type="button" size="sm" variant="outline" onClick={() => setAVender(true)}>
-              Registar venda
-            </Button>
-          </div>
+      {/* As Operações só registam custos: a venda regista-se e edita-se no contrato (Contratos → Fechar venda). */}
+      {contrato ? (
+        <p className="rounded-md border border-border p-2 text-xs text-muted-foreground">
+          Venda no contrato #{contrato.id} · {contrato.cliente_nome}
+          {contrato.data_entrada ? ` · ${dataPt(contrato.data_entrada)}` : ''}. Dados da venda e do cliente editam-se em{' '}
+          <a href="/contratos" className="text-primary hover:underline">Contratos</a>.
+        </p>
+      ) : (
+        (carro.tipo_gestao || '').includes('Venda') &&
+        !faturasVenda.length && (
+          <p className="rounded-md border border-dashed border-border p-2 text-xs text-muted-foreground">
+            Sem venda registada. A venda regista-se no contrato de compra, em{' '}
+            <a href="/contratos" className="text-primary hover:underline">Contratos</a> → Fechar venda.
+          </p>
         )
       )}
 

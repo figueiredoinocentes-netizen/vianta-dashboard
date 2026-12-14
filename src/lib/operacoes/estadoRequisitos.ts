@@ -31,6 +31,7 @@ export type ValoresFicha = {
   fotos?: unknown;
   foto_url?: unknown;
   preco_venda?: unknown;
+  iva_venda?: unknown;
   credito_120_meses?: unknown;
   credito_60_meses?: unknown;
   credito_48_meses?: unknown;
@@ -59,6 +60,7 @@ export const CAMPOS_OBRIGATORIOS: CampoObrigatorio[] = [
   { campo: 'fotos', label: 'Fotos da viatura' },
   { campo: 'garantia_viatura', label: 'Garantia viatura', oferta: 'venda' },
   { campo: 'preco_venda', label: 'Preço de venda', oferta: 'venda' },
+  { campo: 'iva_venda', label: 'IVA da venda', oferta: 'venda' },
   { campo: 'valor_aluguer_semanal', label: 'Valor do aluguer semanal', oferta: 'aluguer' },
   { campo: 'caucao', label: 'Caução', oferta: 'aluguer' },
 ];

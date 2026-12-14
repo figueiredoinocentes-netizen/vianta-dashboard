@@ -94,7 +94,8 @@ export const handler = async (event) => {
     const [cab = [], ...linhas] = values;
     const col = (nome) => cab.indexOf(nome);
     const c = {
-      id: col('ID'), nome: col('Nome'), email: col('Email'), tel: col('Telemóvel'), oferta: col('Oferta (Pipeline)'),
+      // A coluna A é sempre o ID da oportunidade, mesmo que o cabeçalho mude (em dez/2026 passou a "F").
+      id: col('ID') >= 0 ? col('ID') : 0, nome: col('Nome'), email: col('Email'), tel: col('Telemóvel'), oferta: col('Oferta (Pipeline)'),
       data: col('Data Registo'), fonte: col('Fonte'), campanha: col('Campanha'), adset: col('Ad Set'), criativo: col('Criativo'),
     };
     const v = (l, i) => (i >= 0 ? (l[i] ?? '').toString().trim() : '');

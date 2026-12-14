@@ -16,8 +16,8 @@ describe('Stock comercial — estados de venda', () => {
     expect(visivelNoStockComercial(reservado, 'Aluguer')).toBe(false);
   });
 
-  it('permite ao comercial escolher apenas Para Venda, Acordo Verbal e Vendido', () => {
-    expect(ESTADOS_EDITAVEIS_VENDA).toEqual(['Para Venda', 'Acordo Verbal', 'Vendido']);
+  it('permite ao comercial escolher apenas Para Venda e Acordo Verbal (Vendido só pelo contrato)', () => {
+    expect(ESTADOS_EDITAVEIS_VENDA).toEqual(['Para Venda', 'Acordo Verbal']);
   });
 
   it('identifica o acordo verbal como indisponível para oferta a outros clientes', () => {

@@ -12,15 +12,17 @@ import {
   numOuNull,
   registarComissaoFinanciamento,
   valorComissaoFinanciamento,
+  valorFaturadoDe,
 } from '@/lib/operacoes/vendaDetalhes';
 import { ClienteVenda } from './ClienteVenda';
-import { Field, NativeSelect } from './shared';
+import { Field, NativeSelect } from '@/components/operacoes/shared';
 
 const str = (v: unknown) => (v == null ? '' : String(v));
 
 /**
  * Dados da venda já registada (contrato de compra): valor real vs. valor faturado, entrada inicial,
- * comissão do financiamento e cliente. Aba Custos da ficha da viatura.
+ * comissão do financiamento e cliente. Só do lado das vendas: contrato (Contratos) e venda no Financeiro.
+ * As Operações só registam custos.
  */
 export function DadosVenda({ carro, contrato, movs }: { carro: Carro; contrato: Contrato; movs: Movimento[] }) {
   const qc = useQueryClient();
@@ -43,7 +45,8 @@ export function DadosVenda({ carro, contrato, movs }: { carro: Carro; contrato: 
 
   const comissoes = movs.filter(eComissaoFinanciamento);
   const comissaoRegistada = comissoes.reduce((a, m) => a + toNum(m.valor), 0);
-  const valorFat = toNum(faturado);
+  // Vazio = a fatura é do valor real da venda (o único valor do ticket, no contrato).
+  const valorFat = valorFaturadoDe({ valor_total: valorReal, valor_faturado: faturado.trim() === '' ? null : faturado });
   const pctN = toNum(pct);
   const comissaoCalc = pctN > 0 && valorFat > 0 ? valorComissaoFinanciamento(pctN, valorFat) : 0;
   const diferenca = toNum(valorReal) && valorFat ? toNum(valorReal) - valorFat : 0;
@@ -63,7 +66,9 @@ export function DadosVenda({ carro, contrato, movs }: { carro: Carro; contrato: 
       const campos: Record<string, unknown> = {};
       const numeros = { valor_faturado: faturado, entrada_inicial: entrada, comissao_financiamento_pct: pct } as const;
       for (const [k, v] of Object.entries(numeros)) {
-        const novo = numOuNull(v);
+        let novo = numOuNull(v);
+        // Igual ao valor real não se guarda: o valor da venda fica num só sítio (valor_total).
+        if (k === 'valor_faturado' && novo != null && novo === numOuNull(valorReal)) novo = null;
         if (novo !== numOuNull(str(contrato[k as keyof Contrato]))) campos[k] = novo;
       }
       if ((entradaDesc.trim() || null) !== (str(contrato.entrada_descricao).trim() || null))
@@ -106,13 +111,28 @@ export function DadosVenda({ carro, contrato, movs }: { carro: Carro; contrato: 
         }}
       >
         <h4 className="text-sm font-semibold">Venda · {contrato.cliente_nome}</h4>
+        {contrato.com_credito != null && (
+          <p className="text-xs text-muted-foreground">
+            {contrato.com_credito
+              ? `Com crédito · prestação ${contrato.prestacao_mensal != null && contrato.prestacao_mensal !== '' ? eur(toNum(contrato.prestacao_mensal)) : '—'}/mês · ${contrato.prazo_credito_meses ?? '—'} meses`
+              : 'Pronto pagamento (sem crédito)'}
+          </p>
+        )}
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Valor real da venda (€, c/ IVA)">
             <Input value={valorReal ? eur(toNum(valorReal)) : '—'} disabled />
-            <p className="mt-1 text-[11px] text-muted-foreground">Valor do contrato (Contratos / venda registada).</p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Único valor da venda (campo Valor do contrato). A venda provisória no Financeiro acompanha-o.
+            </p>
           </Field>
           <Field label="Valor faturado (€, c/ IVA)">
-            <Input inputMode="decimal" value={faturado} onChange={(e) => setFaturado(e.target.value)} />
+            <Input
+              inputMode="decimal"
+              value={faturado}
+              placeholder="igual ao valor real"
+              onChange={(e) => setFaturado(e.target.value)}
+            />
+            <p className="mt-1 text-[11px] text-muted-foreground">Só se a fatura for de outro valor (ex.: só o financiado).</p>
             {diferenca !== 0 && (
               <p className="mt-1 text-[11px] text-muted-foreground">Diferença para o valor real: {eur(diferenca)}</p>
             )}

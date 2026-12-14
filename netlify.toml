@@ -14,9 +14,9 @@
 [functions]
   directory = "netlify/functions"
 
-# Fechos do CRM (RAW_EVENTS "Fechado") → contratos na tabela vendas. De hora a hora.
+# Fechos do CRM (RAW_EVENTS "Fechado") → contratos na tabela vendas. De minuto a minuto.
 [functions."fechos-sync"]
-  schedule = "@hourly"
+  schedule = "* * * * *"
 
 # Faturas de venda do Stand (SAF-T) com matrícula que não existe → cria a viatura como Vendido. De hora a hora.
 [functions."viaturas-vendidas-sync"]

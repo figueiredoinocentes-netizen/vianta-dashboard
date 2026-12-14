@@ -8,7 +8,7 @@ import { useLeadsPorId } from '@/lib/leads';
 import { updateCentralField } from '@/lib/operacoes/central';
 import type { Cliente, Contrato } from '@/lib/operacoes/types';
 import { CAMPOS_CLIENTE, gravarCampos } from '@/lib/operacoes/vendaDetalhes';
-import { Field } from './shared';
+import { Field } from '@/components/operacoes/shared';
 
 type Campo = (typeof CAMPOS_CLIENTE)[number]['k'];
 const vazio = (v: unknown) => v == null || String(v).trim() === '';

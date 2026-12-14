@@ -3,7 +3,7 @@
 // a partir de DESDE vira um contrato (oportunidade + tipo), se ainda não existir. O resto
 // (valor, carro, tipo de cliente) completa-se à mão no dashboard (Vendas → Contratos).
 // O histórico até DESDE veio da sheet "Base de Dados Aquisição" (importação de 2026-11-30).
-// Agendada de hora a hora (netlify.toml). Só cria, nunca altera nem apaga.
+// Agendada de minuto a minuto (netlify.toml). Só cria, nunca altera nem apaga.
 import crypto from 'node:crypto';
 
 const SHEET_ID = '1s9ByVhHXQppWAQsZrgudw4d4GMdzR-qaK0ObPLdRejg';
@@ -41,7 +41,9 @@ async function aba(token, range) {
   if (!r.ok) throw new Error(`Sheets ${range} ${r.status}: ${await r.text()}`);
   const { values = [] } = await r.json();
   const [cab = [], ...linhas] = values;
-  return linhas.map((l) => Object.fromEntries(cab.map((c, i) => [String(c).trim(), String(l[i] ?? '').trim()])));
+  // A coluna A é sempre o ID da oportunidade, mesmo que o cabeçalho da sheet mude (em dez/2026 passou a "F").
+  const nomes = cab.map((c, i) => (i === 0 ? 'ID' : String(c).trim()));
+  return linhas.map((l) => Object.fromEntries(nomes.map((c, i) => [c, String(l[i] ?? '').trim()])));
 }
 
 /** Datas da RAW_EVENTS: "dd/mm/aaaa hh:mm", às vezes "mm/dd/aaaa" ou número de série do Excel. */
@@ -71,9 +73,15 @@ export async function sincronizar() {
   const [eventos, leads] = await Promise.all([aba(token, 'RAW_EVENTS!A1:Z'), aba(token, 'RAW_LEADS!A1:Z')]);
   const leadPorId = new Map(leads.filter((l) => l.ID).map((l) => [l.ID, l]));
 
+  // Se a mesma oportunidade foi fechada numa pipeline e depois noutra, foi uma correção no CRM
+  // (ex.: fechada em Compra por engano e depois em Slot): conta só a última pipeline.
+  const ultimaPipeline = new Map();
+  for (const e of eventos) if (e.Stage === 'Fechado' && e.ID) ultimaPipeline.set(e.ID, String(e.Pipeline || '').toLowerCase());
+
   const porChave = new Map();
   for (const e of eventos) {
     if (e.Stage !== 'Fechado' || !e.ID) continue;
+    if (ultimaPipeline.get(e.ID) !== String(e.Pipeline || '').toLowerCase()) continue;
     const p = PIPELINE[String(e.Pipeline || '').toLowerCase()];
     const data = dataEvento(e.Data);
     if (!p || !data || data < DESDE) continue;
