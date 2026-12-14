@@ -91,27 +91,43 @@ export default function TopNav() {
 
       {!noInicio && atual && atual.itens.length > 1 && (
         <nav className="flex items-center gap-1 overflow-x-auto px-3 pb-2 sm:px-5">
-          {atual.itens.map((it, i) => {
-            const novoGrupo = i > 0 && it.grupo !== atual.itens[i - 1].grupo;
-            return (
-              <div key={it.to} className="flex shrink-0 items-center">
-                {novoGrupo && <span className="mx-1.5 h-4 w-px bg-border" aria-hidden="true" />}
-                <NavLink
-                  to={it.to}
-                  end={it.end}
-                  className={({ isActive }) =>
-                    cn(
-                      'flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-sm transition-colors',
-                      isActive ? 'bg-primary/15 font-medium text-primary' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground',
-                    )
-                  }
-                >
-                  <it.icon className="h-3.5 w-3.5" />
-                  {it.label}
-                </NavLink>
-              </div>
+          {(() => {
+            const separador = (it: (typeof atual.itens)[number]) => (
+              <NavLink
+                to={it.to}
+                end={it.end}
+                className={({ isActive }) =>
+                  cn(
+                    'flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-sm transition-colors',
+                    isActive ? 'bg-primary/15 font-medium text-primary' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground',
+                  )
+                }
+              >
+                <it.icon className="h-3.5 w-3.5" />
+                {it.label}
+              </NavLink>
             );
-          })}
+            const esquerda = atual.itens.filter((it) => !it.direita);
+            const direita = atual.itens.filter((it) => it.direita);
+            return (
+              <>
+                {esquerda.map((it, i) => {
+                  const novoGrupo = i > 0 && it.grupo !== esquerda[i - 1].grupo;
+                  return (
+                    <div key={it.to} className="flex shrink-0 items-center">
+                      {novoGrupo && <span className="mx-1.5 h-4 w-px bg-border" aria-hidden="true" />}
+                      {separador(it)}
+                    </div>
+                  );
+                })}
+                {direita.length > 0 && (
+                  <div className="ml-auto flex shrink-0 items-center gap-1 pl-3">
+                    {direita.map((it) => <div key={it.to}>{separador(it)}</div>)}
+                  </div>
+                )}
+              </>
+            );
+          })()}
         </nav>
       )}
     </header>

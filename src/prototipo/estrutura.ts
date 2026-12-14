@@ -4,11 +4,11 @@ import { FileSignature,
   Home, Bell, Filter, FileText, Layers, Users, LayoutDashboard, Megaphone, BarChart2, SlidersHorizontal,
   CalendarCheck, Wallet, Upload, ListChecks, FolderOpen, Smartphone, Grid3x3, Wrench, ClipboardCheck, Car,
   Package, Gauge, Plane, Building2, Handshake, ArrowLeftRight, Receipt, ChartNoAxesCombined, IdCard, Network,
-  Lock, ShoppingCart, LayoutGrid, Target, type LucideIcon,
+  Lock, ShoppingCart, LayoutGrid, Target, Settings, Contact, type LucideIcon,
 } from 'lucide-react';
 
-export type Grupo = 'Operações' | 'Fichas' | 'Relatórios' | 'Configuração';
-export interface Item { to: string; label: string; icon: LucideIcon; grupo?: Grupo; end?: boolean }
+export type Grupo = 'Gestão' | 'Operações' | 'Fichas' | 'Relatórios' | 'Configuração';
+export interface Item { to: string; label: string; icon: LucideIcon; grupo?: Grupo; end?: boolean; /** Fica encostado à direita na barra de separadores (ex.: Definições). */ direita?: boolean }
 export interface Modulo { id: ModuloId; label: string; sub: string; icon: LucideIcon; itens: Item[] }
 export type ModuloId = 'inicio' | 'comercial' | 'motoristas' | 'frota' | 'turismo' | 'investidores' | 'financeiro' | 'rh';
 
@@ -16,15 +16,16 @@ export const MODULOS: Modulo[] = [
   { id: 'inicio', icon: LayoutGrid, label: 'Início', sub: 'Tarefas e alertas', itens: [
     { to: '/inicio', label: 'Tarefas e alertas', icon: Home, end: true },
   ] },
-  { id: 'comercial', icon: Target, label: 'Comercial', sub: 'Stand · venda de viaturas', itens: [
-    { grupo: 'Operações', to: '/funil', label: 'Leads e funil', icon: Filter },
+  { id: 'comercial', icon: Target, label: 'Aquisição', sub: 'Marketing e venda de viaturas', itens: [
+    { grupo: 'Gestão', to: '/', label: 'Geral', icon: LayoutDashboard, end: true },
+    { grupo: 'Gestão', to: '/marketing', label: 'Marketing', icon: Megaphone },
+    { grupo: 'Gestão', to: '/funil', label: 'Comercial', icon: Filter },
+    { grupo: 'Gestão', to: '/planeamento', label: 'Planeamento', icon: BarChart2 },
+    { grupo: 'Operações', to: '/crm', label: 'CRM', icon: Contact },
     { grupo: 'Operações', to: '/comercial/fecho', label: 'Fechos', icon: FileSignature },
-    { grupo: 'Operações', to: '/contratos', label: 'Propostas e contratos', icon: FileText },
-    { grupo: 'Fichas', to: '/stock', label: 'Stock para venda', icon: Layers },
-    { grupo: 'Relatórios', to: '/', label: 'Dashboard comercial', icon: LayoutDashboard, end: true },
-    { grupo: 'Relatórios', to: '/marketing', label: 'Marketing', icon: Megaphone },
-    { grupo: 'Relatórios', to: '/planeamento', label: 'Planeamento', icon: BarChart2 },
-    { grupo: 'Configuração', to: '/configuracoes', label: 'Fontes e qualificação', icon: SlidersHorizontal },
+    { grupo: 'Operações', to: '/contratos', label: 'Propostas', icon: FileText },
+    { grupo: 'Operações', to: '/stock', label: 'Stock', icon: Layers },
+    { grupo: 'Configuração', to: '/configuracoes', label: 'Definições', icon: Settings, direita: true },
   ] },
   { id: 'motoristas', icon: Users, label: 'Motoristas', sub: 'Clientes TVDE', itens: [
     { grupo: 'Operações', to: '/motoristas/semana', label: 'Fecho da semana', icon: CalendarCheck },
@@ -111,7 +112,7 @@ export const PERFIS: Perfil[] = [
     so: { motoristas: ['/motoristas/clientes'], frota: ['/operacoes/frota'] }, notas: { motoristas: 'só fichas', frota: 'só viaturas' } },
   { id: 'setter', cargo: 'Appointment Setter', area: 'Aquisição', dadosSensiveis: false, verMargens: false, aprovaPagamentos: false,
     acessos: { inicio: 'V', comercial: 'E', motoristas: 'V' },
-    so: { comercial: ['/funil', '/stock'], motoristas: ['/motoristas/clientes'] }, notas: { comercial: 'leads e stock', motoristas: 'ficha básica' } },
+    so: { comercial: ['/funil', '/crm', '/stock'], motoristas: ['/motoristas/clientes'] }, notas: { comercial: 'leads e stock', motoristas: 'ficha básica' } },
   { id: 'content', cargo: 'Content Creator', area: 'Aquisição', dadosSensiveis: false, verMargens: false, aprovaPagamentos: false,
     acessos: { comercial: 'V' },
     so: { comercial: ['/stock', '/', '/marketing'] }, notas: { comercial: 'stock e relatórios' } },
