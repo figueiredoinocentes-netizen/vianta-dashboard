@@ -1,4 +1,8 @@
+import { useState } from 'react';
 import { motion } from 'framer-motion';
+import { ContratoDialog } from '@/components/contratos/ContratoDialog';
+import { useVendasContratos } from '@/hooks/useOperacoes';
+import { cn } from '@/lib/utils';
 import {
   Accordion,
   AccordionContent,
@@ -21,7 +25,13 @@ interface Props {
 }
 
 const MonthlyClosingsDetail = ({ data }: Props) => {
+  // Cada fecho abre o pop-up do contrato (tabela `vendas`), como em Contratos.
+  const { data: contratos = [] } = useVendasContratos();
+  const [abertoId, setAbertoId] = useState<number | null>(null);
+  const aberto = abertoId != null ? contratos.find((c) => c.id === abertoId) || null : null;
   return (
+    <>
+    <ContratoDialog contrato={aberto} onOpenChange={(o) => !o && setAbertoId(null)} onAbrir={(c) => setAbertoId(c.id)} />
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
@@ -93,7 +103,12 @@ const MonthlyClosingsDetail = ({ data }: Props) => {
                     </TableHeader>
                     <TableBody>
                       {month.drivers.map((d, i) => (
-                        <TableRow key={i} className="text-xs">
+                        <TableRow
+                          key={i}
+                          className={cn('text-xs', d.vendaId != null && 'cursor-pointer hover:bg-muted/40')}
+                          title={d.vendaId != null ? 'Abrir contrato' : undefined}
+                          onClick={() => d.vendaId != null && setAbertoId(d.vendaId)}
+                        >
                           <TableCell className="py-1.5">{d.nome}</TableCell>
                           <TableCell className="py-1.5">{d.tipoOferta}</TableCell>
                           <TableCell className="py-1.5">
@@ -111,6 +126,7 @@ const MonthlyClosingsDetail = ({ data }: Props) => {
         </Accordion>
       )}
     </motion.div>
+    </>
   );
 };
 

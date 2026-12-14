@@ -111,6 +111,13 @@ export function DadosVenda({ carro, contrato, movs }: { carro: Carro; contrato: 
         }}
       >
         <h4 className="text-sm font-semibold">Venda · {contrato.cliente_nome}</h4>
+        {contrato.com_credito != null && (
+          <p className="text-xs text-muted-foreground">
+            {contrato.com_credito
+              ? `Com crédito · prestação ${contrato.prestacao_mensal != null && contrato.prestacao_mensal !== '' ? eur(toNum(contrato.prestacao_mensal)) : '—'}/mês · ${contrato.prazo_credito_meses ?? '—'} meses`
+              : 'Pronto pagamento (sem crédito)'}
+          </p>
+        )}
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Valor real da venda (€, c/ IVA)">
             <Input value={valorReal ? eur(toNum(valorReal)) : '—'} disabled />

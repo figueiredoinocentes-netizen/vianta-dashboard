@@ -256,4 +256,9 @@ export interface Contrato {
   comprovativo_credito_nome?: string | null;
   /** Desconto comercial (€, c/ IVA) sobre o preço da ficha; valor_total já é o final. */
   desconto_comercial?: number | string | null;
+  /** Venda com crédito (financiamento). */
+  com_credito?: boolean | null;
+  /** Prestação mensal final do crédito (€). */
+  prestacao_mensal?: number | string | null;
+  prazo_credito_meses?: number | string | null;
 }

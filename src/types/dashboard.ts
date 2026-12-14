@@ -15,6 +15,8 @@ export interface Driver {
   criativo?: string | null;
   /** TVDE, Investidor, Particular ou null (por classificar). */
   tipoCliente?: string | null;
+  /** Id do contrato na tabela `vendas` (para abrir o pop-up do contrato). */
+  vendaId?: number;
 }
 
 export interface Conversao {
@@ -72,7 +74,7 @@ export interface MonthlyClosingDetail {
   byOffer: { offer: string; count: number }[];
   bySource: { source: string; count: number }[];
   avgTicket: number;
-  drivers: { nome: string; tipoOferta: string; ticket: number | null; fonte: string }[];
+  drivers: { nome: string; tipoOferta: string; ticket: number | null; fonte: string; vendaId?: number }[];
 }
 
 export interface SourceDistribution {

@@ -14,6 +14,7 @@ import { NomeViatura } from '@/components/operacoes/NomeViatura';
 import { nomeCarro } from '@/lib/operacoes/identidadeViatura';
 import { descricaoCombustivel } from '@/lib/operacoes/combustivel';
 import { ESTADOS_EDITAVEIS_VENDA, indisponivelParaOferta, visivelNoStockComercial } from '@/lib/operacoes/stockComercial';
+import { precoMinimo, useMargemNegociacao } from '@/lib/operacoes/negociacao';
 
 /**
  * Stock para o comercial (vista de chamada). Fonte única: tabela `carros` do
@@ -258,6 +259,7 @@ function CartaoViatura({
 }) {
   const disp = disponibilidade(v);
   const foto = fotosDe(v)[0];
+  const margemNeg = useMargemNegociacao();
   return (
     <button
       type="button"
@@ -294,6 +296,11 @@ function CartaoViatura({
         <BadgeEstado v={v} />
         {gestao === 'Venda' && ivaDedutivel(v) && (
           <div className="mt-1 text-[10px] font-semibold text-emerald-400">IVA dedutível · Empresas e ENI</div>
+        )}
+        {gestao === 'Venda' && Number(v.preco_venda) > 0 && (
+          <div className="mt-1 text-[10px] text-muted-foreground">
+            Negociação até {eur(margemNeg)} · mín. {eur(precoMinimo(Number(v.preco_venda), margemNeg))}
+          </div>
         )}
         {gestao === 'Venda' && simulacaoCreditoIncompleta(v) && (
           <div className="mt-1 text-[10px] font-semibold text-amber-300">⚠ Sem simulação de crédito</div>
@@ -445,6 +452,7 @@ function Ficha({ v, gestao }: { v: Carro; gestao: Gestao }) {
   });
   const [aGuardarCredito, setAGuardarCredito] = useState(false);
   const updateCarro = useUpdateCarroField();
+  const margemNeg = useMargemNegociacao();
   const disp = disponibilidade(v);
   const reservada = indisponivelParaOferta(v.estado);
 
@@ -675,6 +683,13 @@ function Ficha({ v, gestao }: { v: Carro; gestao: Gestao }) {
               {ivaDedutivel(v) && <span className="ml-1.5 text-xs font-normal text-muted-foreground">c/ IVA</span>}
             </div>
             {ivaDedutivel(v) && <div className="text-sm text-muted-foreground">{eur(precoSemIva(v))} s/ IVA</div>}
+            {Number(v.preco_venda) > 0 && (
+              <div className="mt-1.5 text-xs text-muted-foreground">
+                Margem de negociação: <span className="font-medium text-foreground">{eur(margemNeg)}</span>
+                {' · '}Preço mínimo:{' '}
+                <span className="font-medium text-foreground">{eur(precoMinimo(Number(v.preco_venda), margemNeg))}</span>
+              </div>
+            )}
           </div>
           <div className="border-t border-border px-4 py-3 md:border-l md:border-t-0">
             <div className="text-xs text-muted-foreground">Crédito (prestação mensal)</div>
