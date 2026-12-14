@@ -15,7 +15,10 @@ import {
   useVendasContratos,
 } from '@/hooks/useOperacoes';
 import { fontesDoContrato, TIPOS_CONTRATO as TIPOS, campoValor, dataPt, valorDe } from '@/lib/operacoes/contratos';
+import { useQueryClient } from '@tanstack/react-query';
 import { FechoVenda } from './FechoVenda';
+import { DadosVenda } from './DadosVenda';
+import { sincronizarVendaProvisoria, vendasProvisorias } from '@/lib/operacoes/vendaDetalhes';
 import { eur, toNum } from '@/lib/operacoes/custos';
 import { nomeCarro } from '@/lib/operacoes/identidadeViatura';
 import type { Contrato } from '@/lib/operacoes/types';
@@ -122,6 +125,7 @@ export function ContratoDialog({
   const { data: clientes = [] } = useClientes();
   const { data: movs = [] } = useFinanceiro();
   const guardar = useUpdateContratoField();
+  const qc = useQueryClient();
   const leadIds = contrato?.ghl_opportunity_id ? [contrato.ghl_opportunity_id] : [];
   const { data: leads, isLoading: aCarregarLead, isError: erroLead } = useLeadsPorId(leadIds);
 
@@ -153,7 +157,17 @@ export function ContratoDialog({
     const n = t === '' ? null : Number(t);
     if (n != null && isNaN(n)) return;
     if (n === valorDe(c)) return;
-    await guardar(c, campoValor(c), n);
+    if (!(await guardar(c, campoValor(c), n))) return;
+    // Compra: o valor real vive só no contrato; a venda provisória no Financeiro acompanha-o.
+    if (c.tipo === 'compra' && n != null && vendasProvisorias(movs, c.id).length) {
+      try {
+        await sincronizarVendaProvisoria(movs, c.id, n, carro);
+        await qc.invalidateQueries({ queryKey: ['central', 'financeiro'] });
+        toast.success('Valor da venda atualizado também no Financeiro (venda provisória).');
+      } catch (e) {
+        toast.error(`O contrato ficou com o valor novo, mas o Financeiro não: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
   }
   async function gravarTexto(campo: 'fonte' | 'motivo_saida', texto: string) {
     if (!c) return;
@@ -329,10 +343,29 @@ export function ContratoDialog({
                   </Bloco>
                 )}
 
-                {c.tipo === 'compra' && !porFechar && (
+                {/* Dados da venda: editam-se aqui (e no Financeiro), nunca nas Operações. */}
+                {c.tipo === 'compra' && !porFechar && carro && (
+                  <>
+                    <DadosVenda carro={carro} contrato={c} movs={movs.filter((m) => m.carro_id === carro.id)} />
+                    <Bloco titulo="Financiamento">
+                      <Grelha>
+                        {!vazio(c.desconto_comercial) && (
+                          <Linha label="Desconto comercial">{euroOu(c.desconto_comercial)}</Linha>
+                        )}
+                        <DocFinanciamento contrato={c} />
+                      </Grelha>
+                    </Bloco>
+                  </>
+                )}
+                {c.tipo === 'compra' && !porFechar && !carro && (
                   <Bloco titulo="Dados da venda">
+                    <p className="text-xs text-amber-500">
+                      Escolha a viatura vendida (bloco Viatura) para editar os dados da venda e a ficha do cliente.
+                    </p>
                     <Grelha>
-                      <Linha label="Valor faturado (c/ IVA)">{euroOu(c.valor_faturado)}</Linha>
+                      <Linha label="Valor faturado (c/ IVA)">
+                        {vazio(c.valor_faturado) ? 'igual ao valor real' : euroOu(c.valor_faturado)}
+                      </Linha>
                       <Linha label="Entrada inicial / outro valor">
                         {euroOu(c.entrada_inicial)}
                         {c.entrada_descricao ? ` · ${c.entrada_descricao}` : ''}

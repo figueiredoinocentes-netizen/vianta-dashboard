@@ -3,8 +3,6 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { useCentralWrites, useFinanceiro, useVendasContratos } from '@/hooks/useOperacoes';
 import { NovoMovimento } from './NovoMovimento';
-import { RegistarVenda } from './RegistarVenda';
-import { DadosVenda } from './DadosVenda';
 import { contratoDaViatura } from '@/lib/operacoes/vendaDetalhes';
 import { eur, ivaVenda, precoCompraFatura, precoVendaSemIva, resumoCarro, toNum } from '@/lib/operacoes/custos';
 import type { Carro, Movimento } from '@/lib/operacoes/types';
@@ -171,7 +169,6 @@ export function ContasViatura({ carro }: { carro: Carro }) {
   const { data: contratos = [] } = useVendasContratos();
   const { create } = useCentralWrites('financeiro');
   const [aRegistar, setARegistar] = useState(false);
-  const [aVender, setAVender] = useState(false);
   if (isLoading) return <p className="py-6 text-sm text-muted-foreground">A carregar contas…</p>;
 
   const ms = movs.filter((m) => m.carro_id === carro.id);
@@ -237,17 +234,20 @@ export function ContasViatura({ carro }: { carro: Carro }) {
         </p>
       )}
 
-      {contrato && <DadosVenda carro={carro} contrato={contrato} movs={ms} />}
-
-      {!faturasVenda.length && (carro.tipo_gestao || '').includes('Venda') && (
-        aVender ? (
-          <RegistarVenda carro={carro} onFechar={() => setAVender(false)} />
-        ) : (
-          <div className="flex justify-end">
-            <Button type="button" size="sm" variant="outline" onClick={() => setAVender(true)}>
-              Registar venda
-            </Button>
-          </div>
+      {/* As Operações só registam custos: a venda regista-se e edita-se no contrato (Contratos → Fechar venda). */}
+      {contrato ? (
+        <p className="rounded-md border border-border p-2 text-xs text-muted-foreground">
+          Venda no contrato #{contrato.id} · {contrato.cliente_nome}
+          {contrato.data_entrada ? ` · ${dataPt(contrato.data_entrada)}` : ''}. Dados da venda e do cliente editam-se em{' '}
+          <a href="/contratos" className="text-primary hover:underline">Contratos</a>.
+        </p>
+      ) : (
+        (carro.tipo_gestao || '').includes('Venda') &&
+        !faturasVenda.length && (
+          <p className="rounded-md border border-dashed border-border p-2 text-xs text-muted-foreground">
+            Sem venda registada. A venda regista-se no contrato de compra, em{' '}
+            <a href="/contratos" className="text-primary hover:underline">Contratos</a> → Fechar venda.
+          </p>
         )
       )}
 

@@ -24,6 +24,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import type { PipelineStageConfig, SourceMapping } from '@/types/dashboard';
 import SalesPlaybooksSection from '@/components/configuracoes/SalesPlaybooksSection';
+import MargemNegociacaoSection from '@/components/configuracoes/MargemNegociacaoSection';
 
 const PIPELINES = ['Aluguer', 'Compra', 'Slot'];
 
@@ -764,6 +765,7 @@ export default function Configuracoes() {
             <TabsTrigger value="funil">Funil visual</TabsTrigger>
             <TabsTrigger value="fontes">Mapeamento de fontes</TabsTrigger>
             <TabsTrigger value="sops">SOPs comerciais</TabsTrigger>
+            <TabsTrigger value="comercial">Comercial</TabsTrigger>
           </TabsList>
 
           <TabsContent value="qualificacao">
@@ -777,6 +779,9 @@ export default function Configuracoes() {
           </TabsContent>
           <TabsContent value="sops">
             <SalesPlaybooksSection />
+          </TabsContent>
+          <TabsContent value="comercial">
+            <MargemNegociacaoSection />
           </TabsContent>
         </Tabs>
       </div>

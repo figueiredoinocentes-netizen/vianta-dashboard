@@ -115,6 +115,7 @@ export function vendaParaDriver(v: VendaRow): Driver {
     motivoPerda: v.motivo_saida,
     observacoes: null,
     tipoCliente: v.tipo_cliente,
+    vendaId: v.id,
   };
 }
 
@@ -517,7 +518,7 @@ function computeData(raw: RawSheetData, filters: FilterState, sourceMappings: So
         byOffer: Array.from(offerCounts.entries()).map(([offer, count]) => ({ offer, count })),
         bySource: Array.from(sourceCounts2.entries()).map(([source, count]) => ({ source, count })),
         avgTicket: tickets2.length > 0 ? tickets2.reduce((s, t) => s + t, 0) / tickets2.length : 0,
-        drivers: drivers.map(d => ({ nome: d.nome, tipoOferta: d.tipoOferta, ticket: d.ticket, fonte: d.fonte })),
+        drivers: drivers.map(d => ({ nome: d.nome, tipoOferta: d.tipoOferta, ticket: d.ticket, fonte: d.fonte, vendaId: d.vendaId })),
       };
     });
 
