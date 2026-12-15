@@ -63,6 +63,18 @@ export function dataEvento(s) {
   return iso ? `${iso[1]}-${iso[2]}-${iso[3]}` : null;
 }
 
+// Fonte do contrato a partir da lead (mesma regra que fonteDaLead em src/lib/operacoes/contratos.ts):
+// campanha, ad set ou criativo preenchidos, ou fonte Facebook/Instagram (não DM) → Anúncios Meta.
+const vazioCrm = (v) => !v || /^[\s\-—]*$/.test(String(v));
+function fonteDoContrato(lead) {
+  const f = String(lead.Fonte || '').trim();
+  if (!vazioCrm(lead.Campanha) || !vazioCrm(lead['Ad Set']) || !vazioCrm(lead.Criativo)) return 'Anúncios Meta';
+  if (!/\bdm\b/i.test(f) && /facebook|instagram|^ig\b|^fb\b|meta/i.test(f)) return 'Anúncios Meta';
+  if (/email/i.test(f)) return 'Email marketing';
+  if (/refer[eê]ncia|boca a boca/i.test(f)) return 'Referência';
+  return f || null;
+}
+
 export async function sincronizar() {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_KEY;
@@ -96,7 +108,7 @@ export async function sincronizar() {
       cliente_nome: e.Nome || lead.Nome || '(sem nome)',
       data_lead: dataEvento(lead['Data Registo']),
       data_entrada: data,
-      fonte: lead.Fonte || null,
+      fonte: fonteDoContrato(lead),
       registado_por: 'crm-fechado',
     });
   }

@@ -14,7 +14,7 @@ import {
   useUpdateContratoField,
   useVendasContratos,
 } from '@/hooks/useOperacoes';
-import { fontesDoContrato, TIPOS_CONTRATO as TIPOS, campoValor, dataPt, valorDe } from '@/lib/operacoes/contratos';
+import { fonteDaLead, fontesDoContrato, TIPOS_CONTRATO as TIPOS, campoValor, dataPt, valorDe } from '@/lib/operacoes/contratos';
 import { useQueryClient } from '@tanstack/react-query';
 import { FechoVenda } from './FechoVenda';
 import { ContratoSlot } from './ContratoSlot';
@@ -166,6 +166,7 @@ export function ContratoDialog({
                   <ContratoSlot
                     key={c.id}
                     contrato={c}
+                    fonteSugerida={fonteDaLead(lead?.fonte, lead) || undefined}
                     extraCliente={
                       <>
                         {titularDiferente && <Linha label="Titular">{cliente!.nome}</Linha>}

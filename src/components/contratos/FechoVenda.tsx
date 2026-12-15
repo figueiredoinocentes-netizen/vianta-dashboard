@@ -71,7 +71,7 @@ export function FechoVenda({ contrato: c, lead }: { contrato: Contrato; lead?: L
   const ivaFicha = carro ? ivaVenda(carro) : null;
   const [desconto, setDesconto] = useState('');
 
-  const [fonte, setFonte] = useState(fonteDaLead(c.fonte) || fonteDaLead(lead?.fonte));
+  const [fonte, setFonte] = useState(fonteDaLead(c.fonte) || fonteDaLead(lead?.fonte, lead));
   const [entrada, setEntrada] = useState('');
   const [comprovativo, setComprovativo] = useState<File | null>(null);
   // Crédito: se sim, prestação final, prazo e comissão da financeira (registada no Financeiro como provisória).

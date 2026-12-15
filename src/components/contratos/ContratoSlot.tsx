@@ -26,7 +26,16 @@ const numOuNull = (texto: string) => {
  * - Tipo de cliente é sempre Motorista TVDE.
  * - "Fechar registo" grava o valor final e bloqueia os campos; "Editar" volta a abri-los.
  */
-export function ContratoSlot({ contrato: c, extraCliente }: { contrato: Contrato; extraCliente?: ReactNode }) {
+export function ContratoSlot({
+  contrato: c,
+  extraCliente,
+  fonteSugerida,
+}: {
+  contrato: Contrato;
+  extraCliente?: ReactNode;
+  /** Fonte deduzida da lead (ex.: com campanha → Anúncios Meta); grava-se ao fechar o registo. */
+  fonteSugerida?: string;
+}) {
   const guardar = useUpdateContratoField();
   const { data: motoristas = [] } = useMotoristas();
   const tabela = useValorSlot();
@@ -68,9 +77,11 @@ export function ContratoSlot({ contrato: c, extraCliente }: { contrato: Contrato
   }
 
   async function fecharRegisto() {
-    if (!c.fonte) return toast.error('Escolha a fonte antes de fechar o registo.');
+    const fonte = c.fonte || fonteSugerida;
+    if (!fonte) return toast.error('Escolha a fonte antes de fechar o registo.');
     setAFechar(true);
     const ok =
+      (c.fonte ? true : await guardar(c, 'fonte', fonte)) &&
       (await guardar(c, 'tipo_cliente', 'TVDE')) &&
       (await guardar(c, 'valor_semanal', valorSlotFinal(base, desconto))) &&
       (await guardar(c, 'registo_fechado_em', new Date().toISOString()));
@@ -107,12 +118,12 @@ export function ContratoSlot({ contrato: c, extraCliente }: { contrato: Contrato
           <Linha label="Tipo de cliente">Motorista TVDE</Linha>
           <Linha label={baseGravada != null ? "Valor semanal (do contrato)" : "Valor semanal (tabela)"}>{eur(base)}/sem.</Linha>
           {bloqueado ? (
-            <Linha label="Fonte">{c.fonte || '—'}</Linha>
+            <Linha label="Fonte">{c.fonte || fonteSugerida || '—'}</Linha>
           ) : (
-            <Campo label="Fonte" falta={!c.fonte}>
+            <Campo label={!c.fonte && fonteSugerida ? 'Fonte (da lead)' : 'Fonte'} falta={!c.fonte && !fonteSugerida}>
               <NativeSelect
-                className={cn('h-8 w-full text-xs', !c.fonte && 'border-amber-500/60')}
-                value={c.fonte || ''}
+                className={cn('h-8 w-full text-xs', !c.fonte && !fonteSugerida && 'border-amber-500/60')}
+                value={c.fonte || fonteSugerida || ''}
                 onChange={(e) => void guardar(c, 'fonte', e.target.value || null)}
               >
                 <option value="">— escolher —</option>
