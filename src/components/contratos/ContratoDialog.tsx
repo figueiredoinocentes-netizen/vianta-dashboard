@@ -125,6 +125,24 @@ export function ContratoDialog({
   const porFechar = c?.tipo === 'compra' && !movimentos.some((m) => m.tipo === 'Venda');
   const titularDiferente = !!titular && titular.id !== cliente?.id;
 
+  // Dados da lead (DB Leads Log), mostrados dentro do card do Cliente.
+  const linhasLead = c?.ghl_opportunity_id ? (
+    aCarregarLead ? (
+      <Linha label="Lead">A carregar…</Linha>
+    ) : erroLead || !lead ? (
+      <Linha label="Lead" aviso>não encontrada na DB Leads Log</Linha>
+    ) : (
+      <>
+        <Linha label="Oferta">{lead.oferta || '—'}</Linha>
+        <Linha label="Registo da lead">{lead.data || '—'}</Linha>
+        <Linha label="Fonte (formulário)">{lead.fonte || '—'}</Linha>
+        <Linha label="Campanha">{lead.campanha || '—'}</Linha>
+        <Linha label="Ad set">{lead.adset || '—'}</Linha>
+        <Linha label="Criativo">{lead.criativo || '—'}</Linha>
+      </>
+    )
+  ) : null;
+
   async function gravarValor(texto: string) {
     if (!c) return;
     const t = texto.trim().replace(/\s/g, '').replace(',', '.');
@@ -187,6 +205,7 @@ export function ContratoDialog({
                           {c.ghl_contact_id || 'sem contacto (não entra no LTV)'}
                         </Linha>
                         <Linha label="Oportunidade GHL">{c.ghl_opportunity_id || '—'}</Linha>
+                        {linhasLead}
                       </>
                     }
                   />
@@ -270,29 +289,11 @@ export function ContratoDialog({
                     </Linha>
                     <Linha label="Oportunidade GHL">{c.ghl_opportunity_id || '—'}</Linha>
                     <Linha label="Frota360" aviso={!frota}>{frotaTexto}</Linha>
+                    {linhasLead}
                   </Grelha>
                 </Bloco>
 
                   </>
-                )}
-
-                {c.ghl_opportunity_id && (
-                  <Bloco titulo="Lead (DB Leads Log)">
-                    {aCarregarLead ? (
-                      <p className="text-xs text-muted-foreground">A carregar…</p>
-                    ) : erroLead || !lead ? (
-                      <p className="text-xs text-muted-foreground">Lead não encontrada na DB Leads Log.</p>
-                    ) : (
-                      <Grelha>
-                        <Linha label="Oferta">{lead.oferta || '—'}</Linha>
-                        <Linha label="Registo">{lead.data || '—'}</Linha>
-                        <Linha label="Fonte (formulário)">{lead.fonte || '—'}</Linha>
-                        <Linha label="Campanha">{lead.campanha || '—'}</Linha>
-                        <Linha label="Ad set">{lead.adset || '—'}</Linha>
-                        <Linha label="Criativo">{lead.criativo || '—'}</Linha>
-                      </Grelha>
-                    )}
-                  </Bloco>
                 )}
 
                 {c.tipo === 'compra' && !porFechar && (
