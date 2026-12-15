@@ -50,6 +50,7 @@ import {
   URL_VEICULOS_ELEGIVEIS_UBER,
   camposEmFalta,
   camposObrigatorios,
+  erroEstadoGestao,
   exigeFicha,
   faltamParaEstado,
   hibridoTemEletrico,
@@ -277,6 +278,14 @@ function Body({
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
+
+    // O estado tem de combinar com o tipo de gestão (ex.: «Para Aluguer» não pode ser gestão «Venda»).
+    const erroGestao = erroEstadoGestao(form.gestao, form.estado);
+    if (erroGestao) {
+      setTab('carac');
+      toast.error(erroGestao, { duration: 9000 });
+      return;
+    }
 
     // Sem a ficha completa a viatura não passa a disponível (Para Venda/Para Aluguer).
     const faltam = faltamParaEstado(valoresFicha, form.estado);

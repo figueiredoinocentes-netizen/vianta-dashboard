@@ -133,3 +133,28 @@ export function faltamParaEstado(
 export function mensagemCamposEmFalta(faltam: CampoObrigatorio[], estado: string): string {
   return `Para passar a «${estado}» falta preencher: ${faltam.map((f) => f.label).join(', ')}.`;
 }
+
+/**
+ * Tipos de gestão com que cada estado disponível é compatível. Evita, por exemplo,
+ * uma viatura de gestão «Venda» em «Para Aluguer», que aparece no Stock de Venda
+ * com o selo de aluguer. Estados fora desta lista não têm restrição.
+ * ⚠️ Replicado em `netlify/functions/central.js` (GESTAO_POR_ESTADO).
+ */
+export const GESTAO_POR_ESTADO: Record<string, readonly string[]> = {
+  'Para Venda': ['Venda', TIPO_GESTAO_MISTO],
+  'Para Aluguer': ['Aluguer', 'Slot', TIPO_GESTAO_MISTO],
+  [ESTADO_MISTO]: [TIPO_GESTAO_MISTO],
+};
+
+/** Mensagem de erro quando o estado não combina com o tipo de gestão; `null` quando combina. */
+export function erroEstadoGestao(
+  tipoGestao: string | null | undefined,
+  estado: string | null | undefined,
+): string | null {
+  const permitidos = estado ? GESTAO_POR_ESTADO[estado] : undefined;
+  if (!permitidos || permitidos.includes(String(tipoGestao ?? ''))) return null;
+  const tipo = tipoGestao ? `«${tipoGestao}»` : 'vazio';
+  return `«${estado}» não combina com o tipo de gestão ${tipo}. Use o tipo de gestão ${permitidos
+    .map((t) => `«${t}»`)
+    .join(' ou ')}, ou escolha outro estado.`;
+}

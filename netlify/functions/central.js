@@ -147,6 +147,21 @@ function camposFichaEmFalta(registo, estado) {
   return faltam;
 }
 
+// Estado × tipo de gestão. ⚠️ Manter em sincronia com GESTAO_POR_ESTADO em estadoRequisitos.ts
+const GESTAO_POR_ESTADO = {
+  'Para Venda': ['Venda', TIPO_GESTAO_MISTO],
+  'Para Aluguer': ['Aluguer', 'Slot', TIPO_GESTAO_MISTO],
+  [ESTADO_MISTO]: [TIPO_GESTAO_MISTO],
+};
+
+/** Mensagem de erro quando o estado não combina com o tipo de gestão, ou null. */
+function erroEstadoGestao(tipoGestao, estado) {
+  const permitidos = estado ? GESTAO_POR_ESTADO[estado] : undefined;
+  if (!permitidos || permitidos.includes(String(tipoGestao || ''))) return null;
+  const tipo = tipoGestao ? `"${tipoGestao}"` : 'vazio';
+  return `"${estado}" não combina com o tipo de gestão ${tipo}. Use ${permitidos.map((t) => `"${t}"`).join(' ou ')}.`;
+}
+
 /** Mensagem de erro, ou null quando a viatura pode assumir o estado pedido. */
 function erroFichaEmFalta(registo, estado) {
   if (!ESTADOS_COM_FICHA.includes(estado)) return null;
@@ -195,7 +210,7 @@ export const handler = async (event) => {
       const record = JSON.parse(event.body);
       if (table === 'carros') {
         for (const r of Array.isArray(record) ? record : [record]) {
-          const erro = erroFichaEmFalta(r, r && r.estado);
+          const erro = erroEstadoGestao(r && r.tipo_gestao, r && r.estado) || erroFichaEmFalta(r, r && r.estado);
           if (erro) return err(erro, 422, origin);
         }
       }
@@ -216,7 +231,7 @@ export const handler = async (event) => {
         const atual = await fetch(`${url}&select=*`, { headers });
         if (!atual.ok) return await supaErr(atual, `GET ${table} (validar estado)`, origin);
         const [registo] = await atual.json();
-        const erro = erroFichaEmFalta(registo, value);
+        const erro = erroEstadoGestao(registo && registo.tipo_gestao, value) || erroFichaEmFalta(registo, value);
         if (erro) return err(erro, 422, origin);
       }
       const res = await fetch(url, { method: 'PATCH', headers, body: JSON.stringify({ [field]: value }) });
