@@ -30,6 +30,13 @@ export function ContratoSlot({ contrato: c, extraCliente }: { contrato: Contrato
   const guardar = useUpdateContratoField();
   const { data: motoristas = [] } = useMotoristas();
   const tabela = useValorSlot();
+  // Base do valor: contratos já com valor gravado mantêm-no (decidido 2026-12-15); só os novos usam a tabela.
+  // Lida uma vez ao abrir: num contrato fechado o valor gravado já tem o desconto, por isso soma-se de volta.
+  const [baseGravada] = useState<number | null>(() => {
+    if (c.valor_semanal == null || c.valor_semanal === '') return null;
+    return toNum(c.valor_semanal) + (c.registo_fechado_em ? toNum(c.desconto_comercial) || 0 : 0);
+  });
+  const base = baseGravada ?? tabela;
   const [editando, setEditando] = useState(false);
   const [aFechar, setAFechar] = useState(false);
   const [excecao, setExcecao] = useState(() => !!toNum(c.desconto_comercial) || !!c.notas_comerciais);
@@ -38,15 +45,13 @@ export function ContratoSlot({ contrato: c, extraCliente }: { contrato: Contrato
   const bloqueado = fechado && !editando;
   const desconto = toNum(c.desconto_comercial) || 0;
   // Fechado: o valor ficou gravado no fecho (mudar a tabela depois não mexe nos contratos fechados).
-  const valorFinal = bloqueado && c.valor_semanal != null && c.valor_semanal !== '' ? toNum(c.valor_semanal) : valorSlotFinal(tabela, desconto);
-  // Contratos antigos já têm um valor gravado (ex.: 140 €): mostra-se para não ser substituído sem se ver.
-  const valorGravado = c.valor_semanal == null || c.valor_semanal === '' ? null : toNum(c.valor_semanal);
+  const valorFinal = bloqueado && c.valor_semanal != null && c.valor_semanal !== '' ? toNum(c.valor_semanal) : valorSlotFinal(base, desconto);
   const motorista = c.motorista_id ? motoristas.find((m) => m.id === c.motorista_id) : undefined;
 
   async function gravarDesconto(texto: string) {
     const n = numOuNull(texto);
     if (n === undefined) return toast.error('Desconto inválido.');
-    if (n != null && (n < 0 || n > tabela)) return toast.error(`O desconto tem de estar entre 0 e ${eur(tabela)}.`);
+    if (n != null && (n < 0 || n > base)) return toast.error(`O desconto tem de estar entre 0 e ${eur(base)}.`);
     if (n !== (c.desconto_comercial == null || c.desconto_comercial === '' ? null : toNum(c.desconto_comercial)))
       await guardar(c, 'desconto_comercial', n);
   }
@@ -67,7 +72,7 @@ export function ContratoSlot({ contrato: c, extraCliente }: { contrato: Contrato
     setAFechar(true);
     const ok =
       (await guardar(c, 'tipo_cliente', 'TVDE')) &&
-      (await guardar(c, 'valor_semanal', valorSlotFinal(tabela, desconto))) &&
+      (await guardar(c, 'valor_semanal', valorSlotFinal(base, desconto))) &&
       (await guardar(c, 'registo_fechado_em', new Date().toISOString()));
     setAFechar(false);
     if (ok) {
@@ -100,7 +105,7 @@ export function ContratoSlot({ contrato: c, extraCliente }: { contrato: Contrato
           <Linha label="Início">{dataPt(c.data_entrada)}</Linha>
           <Linha label="Origem do registo">{ORIGEM[c.registado_por || ''] || c.registado_por || '—'}</Linha>
           <Linha label="Tipo de cliente">Motorista TVDE</Linha>
-          <Linha label="Valor semanal (tabela)">{eur(tabela)}/sem.</Linha>
+          <Linha label={baseGravada != null ? "Valor semanal (do contrato)" : "Valor semanal (tabela)"}>{eur(base)}/sem.</Linha>
           {bloqueado ? (
             <Linha label="Fonte">{c.fonte || '—'}</Linha>
           ) : (
@@ -162,9 +167,9 @@ export function ContratoSlot({ contrato: c, extraCliente }: { contrato: Contrato
           </div>
         )}
 
-        {!bloqueado && valorGravado != null && valorGravado !== valorFinal && (
-          <p className="text-[11px] text-amber-500">
-            Valor gravado neste contrato: {eur(valorGravado)}/sem. Ao fechar o registo passa a {eur(valorFinal)}/sem.
+        {!bloqueado && baseGravada != null && baseGravada !== tabela && (
+          <p className="text-[11px] text-muted-foreground">
+            Contrato com valor próprio: mantém {eur(baseGravada)}/sem. (tabela atual: {eur(tabela)}/sem.).
           </p>
         )}
         <div className="flex items-baseline justify-between border-t border-border pt-2">

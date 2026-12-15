@@ -164,6 +164,7 @@ export function ContratoDialog({
               <div className="space-y-3">
                 {c.tipo === 'slot' ? (
                   <ContratoSlot
+                    key={c.id}
                     contrato={c}
                     extraCliente={
                       <>
