@@ -10,13 +10,20 @@ export const valorDe = (c: Contrato) => {
 };
 
 /** O que falta preencher à mão num contrato. */
-export function emFalta(c: Contrato): string[] {
+/**
+ * O que falta num contrato. `vendaRegistada` (só Compra): a venda já está no Financeiro.
+ * Sem ela, ou num Slot/Aluguer sem registo fechado, falta também "fechar registo"
+ * (é o que o pop-up pede ao abrir o contrato).
+ */
+export function emFalta(c: Contrato, vendaRegistada?: boolean): string[] {
   const f: string[] = [];
   // Slot e Aluguer: o cliente é sempre Motorista TVDE (fica gravado ao fechar o registo).
   if (!c.tipo_cliente && c.tipo === 'compra') f.push('tipo de cliente');
   if (!valorDe(c)) f.push(c.tipo === 'compra' ? 'valor' : 'valor semanal');
   if (c.tipo !== 'slot' && !c.carro_id) f.push('viatura');
   if (!c.fonte) f.push('fonte');
+  const porFechar = c.tipo === 'compra' ? vendaRegistada === false : !c.registo_fechado_em;
+  if (porFechar) f.push('fechar registo');
   return f;
 }
 

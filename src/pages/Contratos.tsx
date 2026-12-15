@@ -6,11 +6,12 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { EmptyState, ErrorBox, NativeSelect } from '@/components/operacoes/shared';
-import { errorMessage, useCarros, useRefreshOperacoes, useVendasContratos } from '@/hooks/useOperacoes';
+import { errorMessage, useCarros, useFinanceiro, useRefreshOperacoes, useVendasContratos } from '@/hooks/useOperacoes';
 import { eur } from '@/lib/operacoes/custos';
 import { nomeCarro } from '@/lib/operacoes/identidadeViatura';
 import { TIPOS_CONTRATO, dataPt, emFalta, valorDe } from '@/lib/operacoes/contratos';
 import { ContratoDialog } from '@/components/contratos/ContratoDialog';
+import type { Contrato } from '@/lib/operacoes/types';
 
 const TIPO_CLIENTE: Record<string, string> = { TVDE: 'Motorista TVDE', Investidor: 'Investidor', Particular: 'Particular' };
 const Falta = () => <span className="text-amber-500">—</span>;
@@ -23,6 +24,13 @@ const Falta = () => <span className="text-amber-500">—</span>;
 export default function Contratos() {
   const { data: contratos, isLoading, isError, error } = useVendasContratos();
   const { data: carros } = useCarros();
+  const { data: movs } = useFinanceiro();
+  // Compras com a venda já no Financeiro (as outras abrem no fecho da venda).
+  const vendasRegistadas = useMemo(
+    () => new Set((movs || []).filter((m) => m.tipo === 'Venda' && m.venda_id != null).map((m) => m.venda_id)),
+    [movs],
+  );
+  const falta = (c: Contrato) => emFalta(c, movs ? vendasRegistadas.has(c.id) : undefined);
   const refresh = useRefreshOperacoes();
   const [soFalta, setSoFalta] = useState(true);
   const [tipo, setTipo] = useState('');
@@ -33,12 +41,13 @@ export default function Contratos() {
   const lista = useMemo(() => {
     const t = procura.trim().toLowerCase();
     return (contratos || [])
-      .filter((c) => (soFalta ? emFalta(c).length > 0 : true))
+      .filter((c) => (soFalta ? falta(c).length > 0 : true))
       .filter((c) => (tipo ? c.tipo === tipo : true))
       .filter((c) => (t ? c.cliente_nome.toLowerCase().includes(t) : true))
       .sort((a, b) => (b.data_entrada || '').localeCompare(a.data_entrada || '') || b.id - a.id);
-  }, [contratos, soFalta, tipo, procura]);
-  const nFalta = (contratos || []).filter((c) => emFalta(c).length > 0).length;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contratos, soFalta, tipo, procura, vendasRegistadas]);
+  const nFalta = (contratos || []).filter((c) => falta(c).length > 0).length;
 
   return (
     <DashboardLayout>
@@ -94,7 +103,7 @@ export default function Contratos() {
               </TableHeader>
               <TableBody>
                 {lista.map((c) => {
-                  const falta = emFalta(c);
+                  const emFaltaC = falta(c);
                   const v = valorDe(c);
                   const carro = c.carro_id ? (carros || []).find((x) => x.id === c.carro_id) : undefined;
                   return (
@@ -102,7 +111,7 @@ export default function Contratos() {
                       <TableCell className="whitespace-nowrap text-xs">{dataPt(c.data_entrada)}</TableCell>
                       <TableCell className="text-xs">
                         <div className="font-medium">{c.cliente_nome}</div>
-                        {falta.length > 0 && <div className="text-[10px] text-amber-500">falta: {falta.join(', ')}</div>}
+                        {emFaltaC.length > 0 && <div className="text-[10px] text-amber-500">falta: {emFaltaC.join(', ')}</div>}
                       </TableCell>
                       <TableCell className="text-xs">{TIPOS_CONTRATO[c.tipo] || c.tipo}</TableCell>
                       <TableCell className="text-xs">{c.tipo_cliente ? TIPO_CLIENTE[c.tipo_cliente] || c.tipo_cliente : <Falta />}</TableCell>
