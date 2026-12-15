@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { NativeSelect } from '@/components/operacoes/shared';
-import { useCarros, useMotoristas, useUpdateContratoField } from '@/hooks/useOperacoes';
+import { useCarros, useUpdateContratoField } from '@/hooks/useOperacoes';
 import { dataPt, fontesDoContrato } from '@/lib/operacoes/contratos';
 import { eur, toNum } from '@/lib/operacoes/custos';
 import { nomeCarro } from '@/lib/operacoes/identidadeViatura';
@@ -43,7 +43,6 @@ export function ContratoSemanal({
   fonteSugerida?: string;
 }) {
   const guardar = useUpdateContratoField();
-  const { data: motoristas = [] } = useMotoristas();
   const { data: carros = [] } = useCarros();
   const tabela = useValorSlot();
   const aluguer = c.tipo === 'aluguer';
@@ -79,7 +78,6 @@ export function ContratoSemanal({
   const valorGravado = numOuVazio(c.valor_semanal);
   // Fechado: o valor ficou gravado no fecho (mudar a tabela ou a ficha depois não mexe nos contratos fechados).
   const valorFinal = bloqueado && valorGravado != null ? valorGravado : base == null ? null : valorSlotFinal(base, desconto);
-  const motorista = c.motorista_id ? motoristas.find((m) => m.id === c.motorista_id) : undefined;
 
   const disponiveis = carros
     .filter((x) => ESTADOS_DISPONIVEIS_ALUGUER.includes(x.estado || '') || x.id === c.carro_id)
@@ -262,30 +260,6 @@ export function ContratoSemanal({
         <Grelha>
           <Linha label="Nome">{c.cliente_nome}</Linha>
           {extraCliente}
-          {bloqueado ? (
-            <Linha label="Motorista" aviso={!motorista}>
-              {motorista ? `${motorista.nome || `#${motorista.id}`}${motorista.tipo ? ` · ${motorista.tipo}` : ''}` : 'não ligado'}
-            </Linha>
-          ) : (
-            <Campo label="Motorista" falta={!motorista}>
-              <NativeSelect
-                className="h-8 w-full text-xs"
-                value={c.motorista_id ?? ''}
-                onChange={(e) => void guardar(c, 'motorista_id', e.target.value ? Number(e.target.value) : null)}
-              >
-                <option value="">— não ligado —</option>
-                {motoristas
-                  .slice()
-                  .sort((a, b) => (a.nome || '').localeCompare(b.nome || ''))
-                  .map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.nome || `#${m.id}`}
-                      {m.tipo ? ` · ${m.tipo}` : ''}
-                    </option>
-                  ))}
-              </NativeSelect>
-            </Campo>
-          )}
         </Grelha>
       </Bloco>
     </>

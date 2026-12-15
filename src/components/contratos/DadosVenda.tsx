@@ -27,7 +27,9 @@ const str = (v: unknown) => (v == null ? '' : String(v));
 export function DadosVenda({ carro, contrato, movs }: { carro: Carro; contrato: Contrato; movs: Movimento[] }) {
   const qc = useQueryClient();
   const { data: clientes = [] } = useClientes();
-  const cliente = contrato.cliente_id ? clientes.find((c) => c.id === contrato.cliente_id) : undefined;
+  // Ficha da fatura (NIF, morada, CC): do titular quando é outra pessoa, senão do próprio cliente.
+  const idFicha = contrato.titular_id ?? contrato.cliente_id;
+  const cliente = idFicha ? clientes.find((c) => c.id === idFicha) : undefined;
   const valorReal = str(contrato.valor_total);
   const [faturado, setFaturado] = useState(str(contrato.valor_faturado));
   const [entrada, setEntrada] = useState(str(contrato.entrada_inicial));

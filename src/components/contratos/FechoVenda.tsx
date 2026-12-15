@@ -121,12 +121,21 @@ export function FechoVenda({ contrato: c, lead }: { contrato: Contrato; lead?: L
     setAGuardar(true);
     try {
       const comp = comprovativo ? await uploadFatura(comprovativo, data) : null;
-      const [cli] = await createCentral<{ id: number }>('clientes', {
-        nome: titularNome,
-        ...(titularNome === (lead?.nome || '').trim()
-          ? { email: lead?.email || null, telefone: lead?.telemovel || null }
-          : {}),
-      });
+      // Pessoa dona do contrato (tabela única de pessoas). O titular da fatura/crédito só ganha
+      // ficha própria quando é outra pessoa (ex.: familiar).
+      const pessoaId = (clienteOutro ? clienteOutro.cliente_id : c.cliente_id) ?? null;
+      const mesmaPessoa = titularNome.toLowerCase() === clienteNome.trim().toLowerCase();
+      let titularId: number | null = null;
+      if (!mesmaPessoa || !pessoaId) {
+        const [novo] = await createCentral<{ id: number }>('clientes', {
+          nome: titularNome,
+          ...(titularNome === (lead?.nome || '').trim()
+            ? { email: lead?.email || null, telefone: lead?.telemovel || null }
+            : {}),
+        });
+        titularId = novo?.id ?? null;
+      }
+      const cli = { id: (mesmaPessoa ? pessoaId : titularId) ?? titularId ?? pessoaId };
       await gravarCampos('vendas', c.id, {
         carro_id: carro.id,
         data_saida: data,
@@ -144,7 +153,8 @@ export function FechoVenda({ contrato: c, lead }: { contrato: Contrato; lead?: L
           : {}),
         entrada_inicial: numOuNull(entrada),
         ...(credito === 'sim' && comPctN > 0 ? { comissao_financiamento_pct: round2(comPctN) } : {}),
-        ...(cli?.id ? { cliente_id: cli.id } : {}),
+        ...(pessoaId ? { cliente_id: pessoaId } : cli.id ? { cliente_id: cli.id } : {}),
+        titular_id: !mesmaPessoa && titularId ? titularId : null,
       });
       if (comissao > 0) await registarComissaoFinanciamento(carro, c.id, data, comissao, Number(comIva), financeira.trim());
       await createCentral('financeiro', {
@@ -175,6 +185,7 @@ export function FechoVenda({ contrato: c, lead }: { contrato: Contrato; lead?: L
           tipo: 'slot',
           carro_id: null,
           motorista_id: clienteOutro?.motorista_id ?? c.motorista_id ?? null,
+          cliente_id: pessoaId,
           ghl_contact_id: contactoCliente || null,
           cliente_nome: clienteNome,
           data_entrada: data,

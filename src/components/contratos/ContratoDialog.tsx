@@ -96,25 +96,34 @@ export function ContratoDialog({
 
   const c = contrato;
   const carro = c?.carro_id ? carros.find((x) => x.id === c.carro_id) : undefined;
-  const motorista = c?.motorista_id ? motoristas.find((x) => x.id === c.motorista_id) : undefined;
+  // Pessoa dona do contrato (tabela única de pessoas) e, se for outra, o titular da fatura/crédito.
   const cliente = c
-    ? clientes.find(
-        (x) => (c.cliente_id && x.id === c.cliente_id) || (c.ghl_contact_id && x.ghl_contact_id === c.ghl_contact_id),
-      )
+    ? (c.cliente_id ? clientes.find((x) => x.id === c.cliente_id) : undefined) ||
+      (c.ghl_contact_id ? clientes.find((x) => x.ghl_contact_id === c.ghl_contact_id) : undefined)
     : undefined;
+  const titular = c?.titular_id ? clientes.find((x) => x.id === c.titular_id) : undefined;
+  // Ficha do Frota360 desta pessoa (motoristas.cliente_id).
+  const frota = cliente ? motoristas.find((m) => m.cliente_id === cliente.id) : undefined;
+  const frotaTexto = frota
+    ? [frota.tipo, frota.estado].filter(Boolean).join(' · ') || 'ligado'
+    : 'ainda não está no Frota360';
   const lead = leads?.[0];
   const movimentos = c
     ? movs.filter((m) => m.venda_id === c.id).sort((a, b) => (a.data || '').localeCompare(b.data || ''))
     : [];
-  const outros = c?.ghl_contact_id
+  const outros = c && (c.cliente_id || c.ghl_contact_id)
     ? contratos
-        .filter((x) => x.id !== c.id && x.ghl_contact_id === c.ghl_contact_id)
+        .filter(
+          (x) =>
+            x.id !== c.id &&
+            ((c.cliente_id && x.cliente_id === c.cliente_id) || (c.ghl_contact_id && x.ghl_contact_id === c.ghl_contact_id)),
+        )
         .sort((a, b) => (a.data_entrada || '').localeCompare(b.data_entrada || ''))
     : [];
   const valor = c ? valorDe(c) : null;
   // Venda ainda por fechar: contrato de compra sem a venda registada no Financeiro.
   const porFechar = c?.tipo === 'compra' && !movimentos.some((m) => m.tipo === 'Venda');
-  const titularDiferente = !!cliente && cliente.nome.trim() !== c?.cliente_nome.trim();
+  const titularDiferente = !!titular && titular.id !== cliente?.id;
 
   async function gravarValor(texto: string) {
     if (!c) return;
@@ -169,7 +178,8 @@ export function ContratoDialog({
                     fonteSugerida={fonteDaLead(lead?.fonte, lead) || undefined}
                     extraCliente={
                       <>
-                        {titularDiferente && <Linha label="Titular">{cliente!.nome}</Linha>}
+                        {titularDiferente && <Linha label="Titular da fatura / crédito">{titular!.nome}</Linha>}
+                        <Linha label="Frota360" aviso={!frota}>{frotaTexto}</Linha>
                         {cliente?.nif && <Linha label="NIF">{cliente.nif}</Linha>}
                         {cliente?.telefone && <Linha label="Telefone">{cliente.telefone}</Linha>}
                         {cliente?.email && <Linha label="Email">{cliente.email}</Linha>}
@@ -251,7 +261,7 @@ export function ContratoDialog({
                 <Bloco titulo="Cliente">
                   <Grelha>
                     <Linha label="Nome">{c.cliente_nome}</Linha>
-                    {titularDiferente && <Linha label="Titular da fatura / crédito">{cliente!.nome}</Linha>}
+                    {titularDiferente && <Linha label="Titular da fatura / crédito">{titular!.nome}</Linha>}
                     {cliente?.nif && <Linha label="NIF">{cliente.nif}</Linha>}
                     {cliente?.telefone && <Linha label="Telefone">{cliente.telefone}</Linha>}
                     {cliente?.email && <Linha label="Email">{cliente.email}</Linha>}
@@ -259,28 +269,7 @@ export function ContratoDialog({
                       {c.ghl_contact_id || 'sem contacto (não entra no LTV)'}
                     </Linha>
                     <Linha label="Oportunidade GHL">{c.ghl_opportunity_id || '—'}</Linha>
-                    {c.tipo !== 'compra' && (
-                      <Campo label="Motorista" falta={!motorista}>
-                        <NativeSelect
-                          className="h-8 w-full text-xs"
-                          value={c.motorista_id ?? ''}
-                          onChange={(e) =>
-                            void guardar(c, 'motorista_id', e.target.value ? Number(e.target.value) : null)
-                          }
-                        >
-                          <option value="">— não ligado —</option>
-                          {motoristas
-                            .slice()
-                            .sort((a, b) => (a.nome || '').localeCompare(b.nome || ''))
-                            .map((m) => (
-                              <option key={m.id} value={m.id}>
-                                {m.nome || `#${m.id}`}
-                                {m.tipo ? ` · ${m.tipo}` : ''}
-                              </option>
-                            ))}
-                        </NativeSelect>
-                      </Campo>
-                    )}
+                    <Linha label="Frota360" aviso={!frota}>{frotaTexto}</Linha>
                   </Grelha>
                 </Bloco>
 
