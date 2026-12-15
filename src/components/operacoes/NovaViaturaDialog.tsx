@@ -30,7 +30,7 @@ import {
 } from '@/lib/faturaCompra';
 import { lerComissaoInvestidor, toNum } from '@/lib/operacoes/custos';
 import { ComissaoInvestidorCampo } from './ComissaoInvestidorCampo';
-import { faltamParaEstado, hibridoTemEletrico } from '@/lib/operacoes/estadoRequisitos';
+import { erroEstadoGestao, faltamParaEstado, hibridoTemEletrico } from '@/lib/operacoes/estadoRequisitos';
 import { useCentralWrites, useInvestidores, useCarros, errorMessage } from '@/hooks/useOperacoes';
 import { marcasRegistadas, nomeCarro } from '@/lib/operacoes/identidadeViatura';
 import { Field, NativeSelect } from './shared';
@@ -109,6 +109,8 @@ export function NovaViaturaDialog({
     if (form.ivaVenda === '') return toast.error('Escolha o IVA da venda (23% ou 0%).');
     const comissao = lerComissaoInvestidor(form.tipoComissao, form.pctInvestidor, form.valorComissao);
     if (form.proprietario === 'Investidor' && 'erro' in comissao) return toast.error(comissao.erro);
+    const erroGestao = erroEstadoGestao(form.gestao, form.estado);
+    if (erroGestao) return toast.error(erroGestao, { duration: 9000 });
     // Uma viatura nova não tem ficha: só pode nascer em preparação e é lá que se
     // preenchem as características exigidas para a disponibilizar.
     if (faltamParaEstado({ combustivel: form.combustivel, combustivel_principal: form.combustivelPrincipal, combustivel_secundario: form.combustivelSecundario, plug_in: plugInAplicavel && form.plugIn !== '' ? form.plugIn === 'Sim' : null }, form.estado).length) {

@@ -22,7 +22,7 @@ import type {
   EstadoLog,
 } from '@/lib/operacoes/types';
 
-import { faltamParaEstado, mensagemCamposEmFalta } from '@/lib/operacoes/estadoRequisitos';
+import { erroEstadoGestao, faltamParaEstado, mensagemCamposEmFalta } from '@/lib/operacoes/estadoRequisitos';
 
 const KEY = 'central';
 
@@ -134,6 +134,11 @@ export function useUpdateCarroField() {
 export function useAlterarEstado() {
   const update = useUpdateCarroField();
   return async (carro: Carro, estado: string): Promise<boolean> => {
+    const erroGestao = erroEstadoGestao(carro.tipo_gestao, estado);
+    if (erroGestao) {
+      toast.error(erroGestao, { description: 'Abre a viatura para mudar o tipo de gestão.', duration: 9000 });
+      return false;
+    }
     const faltam = faltamParaEstado(carro, estado);
     if (faltam.length) {
       toast.error(mensagemCamposEmFalta(faltam, estado), {
