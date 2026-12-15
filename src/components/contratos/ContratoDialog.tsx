@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { MAX_FATURA_MB, faturaUrl, uploadFatura } from '@/lib/operacoes/central';
 import { Badge } from '@/components/ui/badge';
@@ -17,6 +17,8 @@ import {
 import { fontesDoContrato, TIPOS_CONTRATO as TIPOS, campoValor, dataPt, valorDe } from '@/lib/operacoes/contratos';
 import { useQueryClient } from '@tanstack/react-query';
 import { FechoVenda } from './FechoVenda';
+import { ContratoSlot } from './ContratoSlot';
+import { Bloco, Campo, Grelha, Linha, ORIGEM } from './blocos';
 import { DadosVenda } from './DadosVenda';
 import { sincronizarVendaProvisoria, vendasProvisorias } from '@/lib/operacoes/vendaDetalhes';
 import { eur, toNum } from '@/lib/operacoes/custos';
@@ -25,45 +27,8 @@ import type { Contrato } from '@/lib/operacoes/types';
 import { useLeadsPorId } from '@/lib/leads';
 import { cn } from '@/lib/utils';
 
-const ORIGEM: Record<string, string> = {
-  'crm-fechado': 'Fecho no CRM (sincronização automática)',
-  financeiro: 'Venda registada no Financeiro',
-};
-
 const vazio = (v: unknown) => v == null || v === '';
 const euroOu = (v: unknown) => (vazio(v) ? '—' : eur(toNum(v)));
-
-function Bloco({ titulo, children }: { titulo: string; children: ReactNode }) {
-  return (
-    <section className="space-y-2 rounded-lg border border-border p-3">
-      <h4 className="text-sm font-semibold">{titulo}</h4>
-      {children}
-    </section>
-  );
-}
-
-/** Campo editável: etiqueta por cima, a amarelo quando falta. */
-function Campo({ label, children, falta }: { label: string; children: ReactNode; falta?: boolean }) {
-  return (
-    <label className="block min-w-0">
-      <span className={cn('text-[11px]', falta ? 'text-amber-500' : 'text-muted-foreground')}>{label}</span>
-      {children}
-    </label>
-  );
-}
-
-function Linha({ label, children, aviso }: { label: string; children: ReactNode; aviso?: boolean }) {
-  return (
-    <div className="min-w-0">
-      <div className="text-[11px] text-muted-foreground">{label}</div>
-      <div className={cn('break-words text-sm', aviso && 'text-amber-500')}>{children}</div>
-    </div>
-  );
-}
-
-const Grelha = ({ children }: { children: ReactNode }) => (
-  <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">{children}</div>
-);
 
 /** Comprovativo de emissão do crédito (intermediário): abre o ficheiro, ou permite anexá-lo se faltar. */
 function DocFinanciamento({ contrato: c }: { contrato: Contrato }) {
@@ -197,6 +162,24 @@ export function ContratoDialog({
               <FechoVenda key={`${c.id}-${lead?.id || ''}`} contrato={c} lead={lead} />
             ) : (
               <div className="space-y-3">
+                {c.tipo === 'slot' ? (
+                  <ContratoSlot
+                    contrato={c}
+                    extraCliente={
+                      <>
+                        {titularDiferente && <Linha label="Titular">{cliente!.nome}</Linha>}
+                        {cliente?.nif && <Linha label="NIF">{cliente.nif}</Linha>}
+                        {cliente?.telefone && <Linha label="Telefone">{cliente.telefone}</Linha>}
+                        {cliente?.email && <Linha label="Email">{cliente.email}</Linha>}
+                        <Linha label="Contacto GHL" aviso={!c.ghl_contact_id}>
+                          {c.ghl_contact_id || 'sem contacto (não entra no LTV)'}
+                        </Linha>
+                        <Linha label="Oportunidade GHL">{c.ghl_opportunity_id || '—'}</Linha>
+                      </>
+                    }
+                  />
+                ) : (
+                  <>
                 <Bloco titulo="Contrato">
                   <Grelha>
                     <Linha label="Data da lead">{dataPt(c.data_lead)}</Linha>
@@ -298,6 +281,9 @@ export function ContratoDialog({
                     )}
                   </Grelha>
                 </Bloco>
+
+                  </>
+                )}
 
                 {c.ghl_opportunity_id && (
                   <Bloco titulo="Lead (DB Leads Log)">

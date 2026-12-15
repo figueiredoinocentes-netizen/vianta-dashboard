@@ -25,6 +25,7 @@ import { toast } from 'sonner';
 import type { PipelineStageConfig, SourceMapping } from '@/types/dashboard';
 import SalesPlaybooksSection from '@/components/configuracoes/SalesPlaybooksSection';
 import MargemNegociacaoSection from '@/components/configuracoes/MargemNegociacaoSection';
+import ValorSlotSection from '@/components/configuracoes/ValorSlotSection';
 
 const PIPELINES = ['Aluguer', 'Compra', 'Slot'];
 
@@ -781,7 +782,10 @@ export default function Configuracoes() {
             <SalesPlaybooksSection />
           </TabsContent>
           <TabsContent value="comercial">
-            <MargemNegociacaoSection />
+            <div className="space-y-4">
+              <MargemNegociacaoSection />
+              <ValorSlotSection />
+            </div>
           </TabsContent>
         </Tabs>
       </div>

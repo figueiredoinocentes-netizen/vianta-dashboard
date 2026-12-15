@@ -261,4 +261,8 @@ export interface Contrato {
   /** Prestação mensal final do crédito (€). */
   prestacao_mensal?: number | string | null;
   prazo_credito_meses?: number | string | null;
+  /** Notas da comercial: exceções de negociação, condições especiais. */
+  notas_comerciais?: string | null;
+  /** Quando a comercial fechou o registo (campos bloqueados até carregar em Editar). */
+  registo_fechado_em?: string | null;
 }
