@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { Lock } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -428,7 +429,7 @@ export function FechoVenda({ contrato: c, lead }: { contrato: Contrato; lead?: L
           A venda fica registada no Financeiro como provisória até se associar a fatura.
         </p>
         <Button type="button" size="sm" disabled={aGuardar} onClick={() => void gravar()}>
-          {aGuardar ? 'A gravar…' : 'Fechar venda'}
+          <Lock className="mr-1 h-3.5 w-3.5" /> {aGuardar ? 'A gravar…' : 'Fechar registo'}
         </Button>
       </div>
     </section>

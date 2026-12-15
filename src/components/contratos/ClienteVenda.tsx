@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Lock, Pencil } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -9,15 +10,26 @@ import { updateCentralField } from '@/lib/operacoes/central';
 import type { Cliente, Contrato } from '@/lib/operacoes/types';
 import { CAMPOS_CLIENTE, gravarCampos } from '@/lib/operacoes/vendaDetalhes';
 import { Field } from '@/components/operacoes/shared';
+import { Bloco, Grelha, Linha } from './blocos';
 
 type Campo = (typeof CAMPOS_CLIENTE)[number]['k'];
 const vazio = (v: unknown) => v == null || String(v).trim() === '';
 
 /**
- * Dados do cliente da venda (NIF, morada, CC, data de nascimento, contactos).
+ * Card Cliente da venda: ficha (NIF, morada, CC, data de nascimento, contactos) bloqueada, com Editar.
  * Fontes: pasta de financiamento (lida pelo Hermes, prevalece) e CRM (só preenche o que estiver vazio).
+ * `extra`: linhas de contexto (Frota360, contactos GHL, lead) mostradas depois da ficha.
  */
-export function ClienteVenda({ cliente, contrato }: { cliente: Cliente; contrato: Contrato }) {
+export function ClienteVenda({
+  cliente,
+  contrato,
+  extra,
+}: {
+  cliente: Cliente;
+  contrato: Contrato;
+  extra?: ReactNode;
+}) {
+  const [editando, setEditando] = useState(false);
   const qc = useQueryClient();
   const recarregar = () => qc.invalidateQueries({ queryKey: ['central', 'clientes'] });
   const [form, setForm] = useState<Record<Campo, string>>(() => paraForm(cliente));
@@ -49,7 +61,8 @@ export function ClienteVenda({ cliente, contrato }: { cliente: Cliente; contrato
         Object.fromEntries(alterados.map(({ k }) => [k, form[k].trim() === '' ? null : form[k].trim()])),
       );
       await recarregar();
-      toast.success('Dados do cliente guardados');
+      if (alterados.length) toast.success('Dados do cliente guardados');
+      setEditando(false);
     } catch (e) {
       toast.error(`Erro ao guardar o cliente: ${errorMessage(e)}`);
     } finally {
@@ -98,81 +111,110 @@ export function ClienteVenda({ cliente, contrato }: { cliente: Cliente; contrato
       if (!vazio(v)) novos[k] = String(v);
     }
     setForm(novos);
-    toast.info('Dados da pasta aplicados. Confirme e guarde.');
+    setEditando(true);
+    toast.info('Dados da pasta aplicados. Confirme e feche o registo.');
   }
 
+  const botao = editando ? (
+    <Button type="button" size="sm" className="h-7" disabled={aGuardar} onClick={() => void guardar()}>
+      <Lock className="mr-1 h-3.5 w-3.5" /> {aGuardar ? 'A guardar…' : 'Fechar registo'}
+    </Button>
+  ) : (
+    <Button type="button" size="sm" variant="outline" className="h-7" onClick={() => setEditando(true)}>
+      <Pencil className="mr-1 h-3.5 w-3.5" /> Editar
+    </Button>
+  );
+  // Campos que a declaração de circulação precisa: a amarelo quando faltam.
+  const essenciais = new Set<Campo>(['nif', 'morada', 'cc_numero']);
+
   return (
-    <section
-      className="space-y-3 rounded-lg border border-border p-3"
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') e.preventDefault();
-      }}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-sm font-semibold">Cliente</h4>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" variant="outline" onClick={preencherDoCrm} disabled={!lead}>
-            Preencher do CRM
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => void pedirHermes()}
-            disabled={estado === 'pedido' || estado === 'em_curso'}
-          >
-            {estado === 'pedido' || estado === 'em_curso' ? 'Hermes a ler a pasta…' : 'Ler pasta de financiamento (Hermes)'}
-          </Button>
-        </div>
-      </div>
-
-      {estado === 'erro' && (
-        <p className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
-          O Hermes não conseguiu ler a pasta: {cliente.extracao_erro || 'sem detalhe'}
-        </p>
-      )}
-
-      {proposta && (
-        <div className="space-y-2 rounded-md border border-primary/40 bg-primary/5 p-2 text-xs">
-          <div className="font-semibold">Lido da pasta de financiamento</div>
-          <table className="w-full">
-            <tbody>
-              {CAMPOS_CLIENTE.filter(({ k }) => !vazio(proposta[k])).map(({ k, label }) => (
-                <tr key={k} className="border-b border-border/40 last:border-0">
-                  <td className="py-0.5 pr-2 text-muted-foreground">{label}</td>
-                  <td className="py-0.5 font-medium">{String(proposta[k])}</td>
-                  <td className="py-0.5 text-[11px] text-muted-foreground">{proposta.fontes?.[k] || ''}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <div className="flex justify-end">
-            <Button type="button" size="sm" onClick={aplicarProposta}>
-              Aplicar aos campos
+    <Bloco titulo="Cliente" acao={botao}>
+      <div
+        className="space-y-3"
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.preventDefault();
+        }}
+      >
+        {editando && (
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" size="sm" variant="outline" onClick={preencherDoCrm} disabled={!lead}>
+              Preencher do CRM
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => void pedirHermes()}
+              disabled={estado === 'pedido' || estado === 'em_curso'}
+            >
+              {estado === 'pedido' || estado === 'em_curso' ? 'Hermes a ler a pasta…' : 'Ler pasta de financiamento (Hermes)'}
             </Button>
           </div>
-        </div>
-      )}
+        )}
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        {CAMPOS_CLIENTE.map(({ k, label }) => (
-          <Field key={k} label={label} className={k === 'morada' || k === 'pasta_financiamento' ? 'sm:col-span-2' : undefined}>
-            <Input
-              type={k === 'data_nascimento' ? 'date' : 'text'}
-              value={form[k]}
-              placeholder={k === 'pasta_financiamento' ? 'Link da pasta no Drive (vazio = o Hermes procura pelo nome)' : undefined}
-              onChange={(e) => setForm((f) => ({ ...f, [k]: e.target.value }))}
-            />
-          </Field>
-        ))}
-      </div>
+        {estado === 'erro' && (
+          <p className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
+            O Hermes não conseguiu ler a pasta: {cliente.extracao_erro || 'sem detalhe'}
+          </p>
+        )}
 
-      <div className="flex justify-end">
-        <Button type="button" size="sm" disabled={!alterados.length || aGuardar} onClick={() => void guardar()}>
-          {aGuardar ? 'A guardar…' : 'Guardar cliente'}
-        </Button>
+        {proposta && (
+          <div className="space-y-2 rounded-md border border-primary/40 bg-primary/5 p-2 text-xs">
+            <div className="font-semibold">Lido da pasta de financiamento</div>
+            <table className="w-full">
+              <tbody>
+                {CAMPOS_CLIENTE.filter(({ k }) => !vazio(proposta[k])).map(({ k, label }) => (
+                  <tr key={k} className="border-b border-border/40 last:border-0">
+                    <td className="py-0.5 pr-2 text-muted-foreground">{label}</td>
+                    <td className="py-0.5 font-medium">{String(proposta[k])}</td>
+                    <td className="py-0.5 text-[11px] text-muted-foreground">{proposta.fontes?.[k] || ''}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div className="flex justify-end">
+              <Button type="button" size="sm" onClick={aplicarProposta}>
+                Aplicar aos campos
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {editando ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {CAMPOS_CLIENTE.map(({ k, label }) => (
+              <Field key={k} label={label} className={k === 'morada' || k === 'pasta_financiamento' ? 'sm:col-span-2' : undefined}>
+                <Input
+                  type={k === 'data_nascimento' ? 'date' : 'text'}
+                  value={form[k]}
+                  placeholder={k === 'pasta_financiamento' ? 'Link da pasta no Drive (vazio = o Hermes procura pelo nome)' : undefined}
+                  onChange={(e) => setForm((f) => ({ ...f, [k]: e.target.value }))}
+                />
+              </Field>
+            ))}
+          </div>
+        ) : (
+          <Grelha>
+            {CAMPOS_CLIENTE.map(({ k, label }) => {
+              const v = cliente[k];
+              const falta = vazio(v) && essenciais.has(k);
+              return (
+                <Linha key={k} label={label} aviso={falta}>
+                  {vazio(v) ? (falta ? 'por preencher' : '—') : k === 'data_nascimento' ? String(v).slice(0, 10).split('-').reverse().join('/') : k === 'pasta_financiamento' ? (
+                    <a href={String(v)} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                      abrir pasta
+                    </a>
+                  ) : (
+                    String(v)
+                  )}
+                </Linha>
+              );
+            })}
+            {extra}
+          </Grelha>
+        )}
       </div>
-    </section>
+    </Bloco>
   );
 }
 

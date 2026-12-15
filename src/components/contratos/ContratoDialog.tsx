@@ -1,9 +1,5 @@
-import { useState } from 'react';
 import { toast } from 'sonner';
-import { MAX_FATURA_MB, faturaUrl, uploadFatura } from '@/lib/operacoes/central';
 import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
-import { NativeSelect } from '@/components/operacoes/shared';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
@@ -14,65 +10,22 @@ import {
   useUpdateContratoField,
   useVendasContratos,
 } from '@/hooks/useOperacoes';
-import { fonteDaLead, fontesDoContrato, TIPOS_CONTRATO as TIPOS, campoValor, dataPt, valorDe } from '@/lib/operacoes/contratos';
+import { fonteDaLead, TIPOS_CONTRATO as TIPOS, campoValor, dataPt, valorDe } from '@/lib/operacoes/contratos';
 import { useQueryClient } from '@tanstack/react-query';
 import { FechoVenda } from './FechoVenda';
 import { ContratoCompra } from './ContratoCompra';
 import { ContratoSemanal } from './ContratoSemanal';
-import { Bloco, Campo, Grelha, Linha, ORIGEM } from './blocos';
-import { DadosVenda } from './DadosVenda';
+import { Bloco, Grelha, Linha } from './blocos';
+import { ClienteVenda } from './ClienteVenda';
 import { sincronizarVendaProvisoria, vendasProvisorias } from '@/lib/operacoes/vendaDetalhes';
 import { eur, toNum } from '@/lib/operacoes/custos';
-import { nomeCarro } from '@/lib/operacoes/identidadeViatura';
 import type { Contrato } from '@/lib/operacoes/types';
 import { useLeadsPorId } from '@/lib/leads';
-import { cn } from '@/lib/utils';
 
 const vazio = (v: unknown) => v == null || v === '';
 const euroOu = (v: unknown) => (vazio(v) ? '—' : eur(toNum(v)));
 
 /** Comprovativo de emissão do crédito (intermediário): abre o ficheiro, ou permite anexá-lo se faltar. */
-function DocFinanciamento({ contrato: c }: { contrato: Contrato }) {
-  const guardar = useUpdateContratoField();
-  const [aEnviar, setAEnviar] = useState(false);
-  async function anexar(file: File | undefined) {
-    if (!file) return;
-    if (file.size > MAX_FATURA_MB * 1024 * 1024) return toast.error(`O ficheiro tem mais de ${MAX_FATURA_MB} MB.`);
-    setAEnviar(true);
-    try {
-      const path = await uploadFatura(file, c.data_entrada || undefined);
-      if ((await guardar(c, 'comprovativo_credito', path)) && (await guardar(c, 'comprovativo_credito_nome', file.name)))
-        toast.success('Documento de financiamento anexado');
-    } catch (e) {
-      toast.error(`Erro ao anexar: ${e instanceof Error ? e.message : String(e)}`);
-    } finally {
-      setAEnviar(false);
-    }
-  }
-  return (
-    <div className="min-w-0">
-      <div className="text-[11px] text-muted-foreground">Doc. de financiamento emitido</div>
-      {c.comprovativo_credito ? (
-        <a
-          href={faturaUrl(c.comprovativo_credito)}
-          target="_blank"
-          rel="noreferrer"
-          className="break-words text-sm text-primary hover:underline"
-        >
-          {c.comprovativo_credito_nome || 'abrir documento'}
-        </a>
-      ) : (
-        <Input
-          type="file"
-          accept="application/pdf,image/*"
-          disabled={aEnviar}
-          className="h-8 text-xs"
-          onChange={(e) => void anexar(e.target.files?.[0])}
-        />
-      )}
-    </div>
-  );
-}
 
 /** Tudo o que se sabe de um contrato: dados do contrato, cliente, lead, viatura e movimentos. */
 export function ContratoDialog({
@@ -127,6 +80,8 @@ export function ContratoDialog({
   // Slot/Aluguer com o registo ainda por fechar: só o formulário da comercial (como o fecho da venda).
   const semanalPorFechar = (c?.tipo === 'slot' || c?.tipo === 'aluguer') && !c.registo_fechado_em;
   const titularDiferente = !!titular && titular.id !== cliente?.id;
+  // Ficha da fatura (NIF, morada, CC): do titular quando é outra pessoa, senão do próprio cliente.
+  const fichaCompra = titular || cliente;
 
   // Dados da lead (DB Leads Log), mostrados dentro do card do Cliente.
   const linhasLead = c?.ghl_opportunity_id ? (
@@ -163,11 +118,6 @@ export function ContratoDialog({
         toast.error(`O contrato ficou com o valor novo, mas o Financeiro não: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
-  }
-  async function gravarTexto(campo: 'fonte' | 'motivo_saida', texto: string) {
-    if (!c) return;
-    const v = texto.trim() || null;
-    if (v !== (c[campo] || null)) await guardar(c, campo, v);
   }
   const emCurso = c ? !c.data_saida && c.tipo !== 'compra' : false;
 
@@ -220,60 +170,42 @@ export function ContratoDialog({
                   />
                 ) : (
                   <>
-                <ContratoCompra key={c.id} contrato={c} valor={valor} gravarValor={gravarValor} />
+                <ContratoCompra
+                  key={c.id}
+                  contrato={c}
+                  valor={valor}
+                  gravarValor={gravarValor}
+                  movsCarro={carro ? movs.filter((m) => m.carro_id === carro.id) : []}
+                  slot={outros.find((o) => o.tipo === 'slot')}
+                />
 
-                <Bloco titulo="Cliente">
-                  <Grelha>
-                    <Linha label="Nome">{c.cliente_nome}</Linha>
-                    {titularDiferente && <Linha label="Titular da fatura / crédito">{titular!.nome}</Linha>}
-                    {cliente?.nif && <Linha label="NIF">{cliente.nif}</Linha>}
-                    {cliente?.telefone && <Linha label="Telefone">{cliente.telefone}</Linha>}
-                    {cliente?.email && <Linha label="Email">{cliente.email}</Linha>}
-                    <Linha label="Contacto GHL" aviso={!c.ghl_contact_id}>
-                      {c.ghl_contact_id || 'sem contacto (não entra no LTV)'}
-                    </Linha>
-                    <Linha label="Oportunidade GHL">{c.ghl_opportunity_id || '—'}</Linha>
-                    <Linha label="Frota360" aviso={!frota}>{frotaTexto}</Linha>
-                    {linhasLead}
-                  </Grelha>
-                </Bloco>
-
-                  </>
-                )}
-
-                {/* Dados da venda: editam-se aqui (e no Financeiro), nunca nas Operações. */}
-                {c.tipo === 'compra' && !porFechar && carro && (
-                  <>
-                    <DadosVenda carro={carro} contrato={c} movs={movs.filter((m) => m.carro_id === carro.id)} />
-                    <Bloco titulo="Financiamento">
-                      <Grelha>
-                        <DocFinanciamento contrato={c} />
-                      </Grelha>
-                    </Bloco>
-                  </>
-                )}
-                {c.tipo === 'compra' && !porFechar && !carro && (
-                  <Bloco titulo="Dados da venda">
-                    <p className="text-xs text-amber-500">
-                      Escolha a viatura vendida (Editar no card Contrato) para editar os dados da venda e a ficha do cliente.
-                    </p>
+                {fichaCompra ? (
+                  <ClienteVenda
+                    key={fichaCompra.id}
+                    cliente={fichaCompra}
+                    contrato={c}
+                    extra={
+                      <>
+                        {titularDiferente && <Linha label="Cliente do contrato">{cliente?.nome || c.cliente_nome}</Linha>}
+                        <Linha label="Frota360" aviso={!frota}>{frotaTexto}</Linha>
+                        <Linha label="Contacto GHL" aviso={!c.ghl_contact_id}>
+                          {c.ghl_contact_id || 'sem contacto (não entra no LTV)'}
+                        </Linha>
+                        <Linha label="Oportunidade GHL">{c.ghl_opportunity_id || '—'}</Linha>
+                        {linhasLead}
+                      </>
+                    }
+                  />
+                ) : (
+                  <Bloco titulo="Cliente">
                     <Grelha>
-                      <Linha label="Valor faturado (c/ IVA)">
-                        {vazio(c.valor_faturado) ? 'igual ao valor real' : euroOu(c.valor_faturado)}
-                      </Linha>
-                      <Linha label="Entrada inicial / outro valor">
-                        {euroOu(c.entrada_inicial)}
-                        {c.entrada_descricao ? ` · ${c.entrada_descricao}` : ''}
-                      </Linha>
-                      <Linha label="Comissão de financiamento">
-                        {vazio(c.comissao_financiamento_pct) ? '—' : `${toNum(c.comissao_financiamento_pct)}%`}
-                      </Linha>
-                      {!vazio(c.desconto_comercial) && (
-                        <Linha label="Desconto comercial">{euroOu(c.desconto_comercial)}</Linha>
-                      )}
-                      <DocFinanciamento contrato={c} />
+                      <Linha label="Nome">{c.cliente_nome}</Linha>
+                      <Linha label="Ficha" aviso>sem ficha de pessoa ligada a este contrato</Linha>
+                      {linhasLead}
                     </Grelha>
                   </Bloco>
+                )}
+                  </>
                 )}
 
                 <Bloco titulo={`Movimentos ligados (${movimentos.length})`}>
