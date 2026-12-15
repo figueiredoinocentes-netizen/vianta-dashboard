@@ -16,6 +16,7 @@ export function emFalta(c: Contrato): string[] {
   if (!c.tipo_cliente && c.tipo !== 'slot') f.push('tipo de cliente');
   if (!valorDe(c)) f.push(c.tipo === 'compra' ? 'valor' : 'valor semanal');
   if (c.tipo !== 'slot' && !c.carro_id) f.push('viatura');
+  if (!c.fonte) f.push('fonte');
   return f;
 }
 
