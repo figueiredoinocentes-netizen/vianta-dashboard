@@ -153,6 +153,7 @@ export function FechoVenda({ contrato: c, lead }: { contrato: Contrato; lead?: L
             }
           : {}),
         entrada_inicial: numOuNull(entrada),
+        registo_fechado_em: new Date().toISOString(),
         ...(credito === 'sim' && comPctN > 0 ? { comissao_financiamento_pct: round2(comPctN) } : {}),
         ...(pessoaId ? { cliente_id: pessoaId } : cli.id ? { cliente_id: cli.id } : {}),
         titular_id: !mesmaPessoa && titularId ? titularId : null,

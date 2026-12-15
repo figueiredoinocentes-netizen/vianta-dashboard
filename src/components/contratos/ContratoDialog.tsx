@@ -76,7 +76,8 @@ export function ContratoDialog({
     : [];
   const valor = c ? valorDe(c) : null;
   // Venda ainda por fechar: contrato de compra sem a venda registada no Financeiro.
-  const porFechar = c?.tipo === 'compra' && !movimentos.some((m) => m.tipo === 'Venda');
+  // Compra ainda sem venda no Financeiro: abre o fecho da venda (que cria a venda e fecha o registo).
+  const porFechar = c?.tipo === 'compra' && !c.registo_fechado_em && !movimentos.some((m) => m.tipo === 'Venda');
   // Slot/Aluguer com o registo ainda por fechar: só o formulário da comercial (como o fecho da venda).
   const semanalPorFechar = (c?.tipo === 'slot' || c?.tipo === 'aluguer') && !c.registo_fechado_em;
   const titularDiferente = !!titular && titular.id !== cliente?.id;
