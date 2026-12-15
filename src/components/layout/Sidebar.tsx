@@ -30,7 +30,7 @@ const aquisicaoItems = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/marketing', label: 'Marketing', icon: Megaphone },
   { to: '/funil', label: 'Funil de Vendas', icon: Filter },
-  { to: '/contratos', label: 'Contratos', icon: FileText },
+  { to: '/contratos', label: 'Fechos', icon: FileText },
   { to: '/planeamento', label: 'Planeamento', icon: BarChart2 },
   { to: '/stock', label: 'Stock', icon: Layers },
 ];

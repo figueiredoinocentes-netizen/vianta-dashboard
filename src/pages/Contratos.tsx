@@ -45,7 +45,7 @@ export default function Contratos() {
       <div className="space-y-4 p-4 md:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h1 className="text-xl font-semibold">Contratos</h1>
+            <h1 className="text-xl font-semibold">Fechos</h1>
             <p className="text-sm text-muted-foreground">
               Vendas, alugueres e slots por cliente. Os fechos do CRM entram sozinhos; abre um contrato para o completar.
               {nFalta > 0 && <span className="text-amber-500"> {nFalta} por completar.</span>}

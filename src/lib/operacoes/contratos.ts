@@ -12,9 +12,11 @@ export const valorDe = (c: Contrato) => {
 /** O que falta preencher à mão num contrato. */
 export function emFalta(c: Contrato): string[] {
   const f: string[] = [];
-  if (!c.tipo_cliente) f.push('tipo de cliente');
+  // Slot: o cliente é sempre Motorista TVDE (fica gravado ao fechar o registo).
+  if (!c.tipo_cliente && c.tipo !== 'slot') f.push('tipo de cliente');
   if (!valorDe(c)) f.push(c.tipo === 'compra' ? 'valor' : 'valor semanal');
   if (c.tipo !== 'slot' && !c.carro_id) f.push('viatura');
+  if (!c.fonte) f.push('fonte');
   return f;
 }
 
@@ -30,11 +32,20 @@ export const FONTE_SLOT_COMPRA = 'Compra de viatura';
 export const fontesDoContrato = (tipo: string): readonly string[] =>
   tipo === 'slot' ? [...FONTES, FONTE_SLOT_COMPRA] : FONTES;
 
-/** Fonte da lista a partir do que veio do CRM (RAW_LEADS "Fonte"). Sem correspondência óbvia, fica por escolher. */
-export function fonteDaLead(fonteCrm: string | null | undefined): string {
+const vazioCrm = (v: string | null | undefined) => !v || /^[\s\-—]*$/.test(v);
+
+/**
+ * Fonte da lista a partir do que veio do CRM (RAW_LEADS). Lead com campanha, ad set ou criativo, ou com fonte
+ * Facebook/Instagram (anúncio, não DM), é Anúncios Meta (decidido 2026-12-15). Sem correspondência óbvia, fica por escolher.
+ */
+export function fonteDaLead(
+  fonteCrm: string | null | undefined,
+  lead?: { campanha?: string | null; adset?: string | null; criativo?: string | null } | null,
+): string {
   const f = (fonteCrm || '').trim();
   if ((FONTES as readonly string[]).includes(f)) return f;
-  if (/facebook|instagram|meta/i.test(f)) return 'Anúncios Meta';
+  if (lead && (!vazioCrm(lead.campanha) || !vazioCrm(lead.adset) || !vazioCrm(lead.criativo))) return 'Anúncios Meta';
+  if (!/\bdm\b/i.test(f) && /facebook|instagram|^ig\b|^fb\b|meta/i.test(f)) return 'Anúncios Meta';
   if (/email/i.test(f)) return 'Email marketing';
   if (/refer[eê]ncia|boca a boca/i.test(f)) return 'Referência';
   return '';

@@ -239,14 +239,14 @@ export function ContasViatura({ carro }: { carro: Carro }) {
         <p className="rounded-md border border-border p-2 text-xs text-muted-foreground">
           Venda no contrato #{contrato.id} · {contrato.cliente_nome}
           {contrato.data_entrada ? ` · ${dataPt(contrato.data_entrada)}` : ''}. Dados da venda e do cliente editam-se em{' '}
-          <a href="/contratos" className="text-primary hover:underline">Contratos</a>.
+          <a href="/contratos" className="text-primary hover:underline">Fechos</a>.
         </p>
       ) : (
         (carro.tipo_gestao || '').includes('Venda') &&
         !faturasVenda.length && (
           <p className="rounded-md border border-dashed border-border p-2 text-xs text-muted-foreground">
             Sem venda registada. A venda regista-se no contrato de compra, em{' '}
-            <a href="/contratos" className="text-primary hover:underline">Contratos</a> → Fechar venda.
+            <a href="/contratos" className="text-primary hover:underline">Fechos</a> → Fechar venda.
           </p>
         )
       )}
