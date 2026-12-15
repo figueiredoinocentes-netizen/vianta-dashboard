@@ -50,7 +50,9 @@ export function ContratoCompra({
   const qc = useQueryClient();
   const guardar = useUpdateContratoField();
   const { data: carros = [] } = useCarros();
-  const [editando, setEditando] = useState(false);
+  // Registo por fechar (ex.: venda lançada no Financeiro mas não fechada pela comercial): abre já em edição.
+  const [editando, setEditando] = useState(!c.registo_fechado_em);
+  const [aFechar, setAFechar] = useState(false);
   const [aEnviar, setAEnviar] = useState(false);
   const [ivaCom, setIvaCom] = useState('');
   const [financeira, setFinanceira] = useState('');
@@ -107,7 +109,7 @@ export function ContratoCompra({
     }
   }
 
-  function fecharRegisto() {
+  async function fecharRegisto() {
     const falta = [
       !c.tipo_cliente && 'tipo de cliente',
       !carro && 'viatura',
@@ -118,12 +120,19 @@ export function ContratoCompra({
       credito && vazio(c.prazo_credito_meses) && 'prazo',
     ].filter(Boolean);
     if (falta.length) return toast.error(`Falta: ${falta.join(', ')}.`);
+    if (!c.registo_fechado_em) {
+      setAFechar(true);
+      const ok = await guardar(c, 'registo_fechado_em', new Date().toISOString());
+      setAFechar(false);
+      if (!ok) return;
+      toast.success('Registo fechado');
+    }
     setEditando(false);
   }
 
   const botao = editando ? (
-    <Button size="sm" className="h-7" onClick={fecharRegisto}>
-      <Lock className="mr-1 h-3.5 w-3.5" /> Fechar registo
+    <Button size="sm" className="h-7" disabled={aFechar} onClick={() => void fecharRegisto()}>
+      <Lock className="mr-1 h-3.5 w-3.5" /> {aFechar ? 'A fechar…' : 'Fechar registo'}
     </Button>
   ) : (
     <Button size="sm" variant="outline" className="h-7" onClick={() => setEditando(true)}>
@@ -156,6 +165,11 @@ export function ContratoCompra({
 
   return (
     <Bloco titulo="Contrato" acao={botao}>
+      <p className={cn('text-[11px]', c.registo_fechado_em ? 'text-muted-foreground' : 'text-amber-500')}>
+        {c.registo_fechado_em
+          ? `Registo fechado a ${dataPt(c.registo_fechado_em)}.`
+          : 'Registo por fechar: preencha os campos obrigatórios e carregue em Fechar registo.'}
+      </p>
       <Grelha>
         <Linha label="Data da lead">{dataPt(c.data_lead)}</Linha>
         <Linha label="Data da venda">{dataPt(c.data_entrada)}</Linha>

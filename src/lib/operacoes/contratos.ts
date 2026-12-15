@@ -11,6 +11,12 @@ export const valorDe = (c: Contrato) => {
 
 /** O que falta preencher à mão num contrato. */
 /**
+ * Estado único de um contrato (decidido 2026-12-15): o registo foi fechado ou não. Fechar o registo exige
+ * os campos obrigatórios de cada tipo; os contratos até outubro de 2026 foram dados como fechados.
+ */
+export const registoFechado = (c: Contrato) => !!c.registo_fechado_em;
+
+/**
  * O que falta num contrato. `vendaRegistada` (só Compra): a venda já está no Financeiro.
  * Sem ela, ou num Slot/Aluguer sem registo fechado, falta também "fechar registo"
  * (é o que o pop-up pede ao abrir o contrato).
