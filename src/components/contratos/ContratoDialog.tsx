@@ -17,6 +17,7 @@ import {
 import { fonteDaLead, fontesDoContrato, TIPOS_CONTRATO as TIPOS, campoValor, dataPt, valorDe } from '@/lib/operacoes/contratos';
 import { useQueryClient } from '@tanstack/react-query';
 import { FechoVenda } from './FechoVenda';
+import { ContratoCompra } from './ContratoCompra';
 import { ContratoSemanal } from './ContratoSemanal';
 import { Bloco, Campo, Grelha, Linha, ORIGEM } from './blocos';
 import { DadosVenda } from './DadosVenda';
@@ -123,6 +124,8 @@ export function ContratoDialog({
   const valor = c ? valorDe(c) : null;
   // Venda ainda por fechar: contrato de compra sem a venda registada no Financeiro.
   const porFechar = c?.tipo === 'compra' && !movimentos.some((m) => m.tipo === 'Venda');
+  // Slot/Aluguer com o registo ainda por fechar: só o formulário da comercial (como o fecho da venda).
+  const semanalPorFechar = (c?.tipo === 'slot' || c?.tipo === 'aluguer') && !c.registo_fechado_em;
   const titularDiferente = !!titular && titular.id !== cliente?.id;
 
   // Dados da lead (DB Leads Log), mostrados dentro do card do Cliente.
@@ -187,6 +190,12 @@ export function ContratoDialog({
 
             {porFechar ? (
               <FechoVenda key={`${c.id}-${lead?.id || ''}`} contrato={c} lead={lead} />
+            ) : semanalPorFechar ? (
+              <ContratoSemanal
+                key={c.id}
+                contrato={c}
+                fonteSugerida={fonteDaLead(lead?.fonte, lead) || undefined}
+              />
             ) : (
               <div className="space-y-3">
                 {c.tipo === 'slot' || c.tipo === 'aluguer' ? (
@@ -211,71 +220,7 @@ export function ContratoDialog({
                   />
                 ) : (
                   <>
-                <Bloco titulo="Contrato">
-                  <Grelha>
-                    <Linha label="Data da lead">{dataPt(c.data_lead)}</Linha>
-                    <Linha label={c.tipo === 'compra' ? 'Data da venda' : 'Início'}>{dataPt(c.data_entrada)}</Linha>
-                    <Linha label="Origem do registo">{ORIGEM[c.registado_por || ''] || c.registado_por || '—'}</Linha>
-                    <Campo label="Tipo de cliente" falta={!c.tipo_cliente}>
-                      <NativeSelect
-                        className={cn('h-8 w-full text-xs', !c.tipo_cliente && 'border-amber-500/60')}
-                        value={c.tipo_cliente || ''}
-                        onChange={(e) => void guardar(c, 'tipo_cliente', e.target.value || null)}
-                      >
-                        <option value="">— classificar —</option>
-                        <option value="TVDE">Motorista TVDE</option>
-                        <option value="Investidor">Investidor</option>
-                        <option value="Particular">Particular</option>
-                      </NativeSelect>
-                    </Campo>
-                    <Campo label={c.tipo === 'compra' ? 'Valor (€)' : 'Valor semanal (€)'} falta={!valor}>
-                      <Input
-                        key={`v-${c.id}-${valor}`}
-                        className={cn('h-8 text-xs', !valor && 'border-amber-500/60')}
-                        inputMode="decimal"
-                        placeholder={c.tipo === 'compra' ? 'preço' : '€/semana'}
-                        defaultValue={valor ?? ''}
-                        onBlur={(e) => void gravarValor(e.target.value)}
-                      />
-                    </Campo>
-                    <Campo label="Fonte" falta={!c.fonte}>
-                      <NativeSelect
-                        className={cn('h-8 w-full text-xs', !c.fonte && 'border-amber-500/60')}
-                        value={c.fonte || ''}
-                        onChange={(e) => void guardar(c, 'fonte', e.target.value || null)}
-                      >
-                        <option value="">— escolher —</option>
-                        {c.fonte && !fontesDoContrato(c.tipo).includes(c.fonte) && (
-                          <option value={c.fonte}>{c.fonte} (antiga)</option>
-                        )}
-                        {fontesDoContrato(c.tipo).map((f) => (
-                          <option key={f}>{f}</option>
-                        ))}
-                      </NativeSelect>
-                    </Campo>
-                    {c.tipo !== 'compra' && (
-                      <>
-                        <Campo label="Saída">
-                          <Input
-                            type="date"
-                            className="h-8 text-xs"
-                            value={c.data_saida?.slice(0, 10) || ''}
-                            onChange={(e) => void guardar(c, 'data_saida', e.target.value || null)}
-                          />
-                        </Campo>
-                        <Campo label="Motivo de saída">
-                          <Input
-                            key={`m-${c.id}-${c.motivo_saida}`}
-                            className="h-8 text-xs"
-                            placeholder={c.data_saida ? 'porque saiu?' : ''}
-                            defaultValue={c.motivo_saida || ''}
-                            onBlur={(e) => void gravarTexto('motivo_saida', e.target.value)}
-                          />
-                        </Campo>
-                      </>
-                    )}
-                  </Grelha>
-                </Bloco>
+                <ContratoCompra key={c.id} contrato={c} valor={valor} gravarValor={gravarValor} />
 
                 <Bloco titulo="Cliente">
                   <Grelha>
@@ -296,40 +241,12 @@ export function ContratoDialog({
                   </>
                 )}
 
-                {c.tipo === 'compra' && !porFechar && (
-                  <Bloco titulo="Viatura">
-                    <Grelha>
-                      <Campo label="Viatura" falta={!carro}>
-                        <NativeSelect
-                          className={cn('h-8 w-full text-xs', !carro && 'border-amber-500/60')}
-                          value={c.carro_id ?? ''}
-                          onChange={(e) => void guardar(c, 'carro_id', e.target.value ? Number(e.target.value) : null)}
-                        >
-                          <option value="">— escolher —</option>
-                          {carros
-                            .slice()
-                            .sort((a, b) => (a.matricula || '').localeCompare(b.matricula || ''))
-                            .map((x) => (
-                              <option key={x.id} value={x.id}>
-                                {[x.matricula, nomeCarro(x)].filter(Boolean).join(' · ')}
-                              </option>
-                            ))}
-                        </NativeSelect>
-                      </Campo>
-                      {carro && <Linha label="Estado">{carro.estado || '—'}</Linha>}
-                    </Grelha>
-                  </Bloco>
-                )}
-
                 {/* Dados da venda: editam-se aqui (e no Financeiro), nunca nas Operações. */}
                 {c.tipo === 'compra' && !porFechar && carro && (
                   <>
                     <DadosVenda carro={carro} contrato={c} movs={movs.filter((m) => m.carro_id === carro.id)} />
                     <Bloco titulo="Financiamento">
                       <Grelha>
-                        {!vazio(c.desconto_comercial) && (
-                          <Linha label="Desconto comercial">{euroOu(c.desconto_comercial)}</Linha>
-                        )}
                         <DocFinanciamento contrato={c} />
                       </Grelha>
                     </Bloco>
@@ -338,7 +255,7 @@ export function ContratoDialog({
                 {c.tipo === 'compra' && !porFechar && !carro && (
                   <Bloco titulo="Dados da venda">
                     <p className="text-xs text-amber-500">
-                      Escolha a viatura vendida (bloco Viatura) para editar os dados da venda e a ficha do cliente.
+                      Escolha a viatura vendida (Editar no card Contrato) para editar os dados da venda e a ficha do cliente.
                     </p>
                     <Grelha>
                       <Linha label="Valor faturado (c/ IVA)">

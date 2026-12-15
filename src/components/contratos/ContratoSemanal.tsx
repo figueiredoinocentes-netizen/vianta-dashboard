@@ -70,7 +70,6 @@ export function ContratoSemanal({
 
   const [editando, setEditando] = useState(false);
   const [aFechar, setAFechar] = useState(false);
-  const [excecao, setExcecao] = useState(() => !!toNum(c.desconto_comercial) || !!c.notas_comerciais);
 
   const fechado = !!c.registo_fechado_em;
   const bloqueado = fechado && !editando;
@@ -97,13 +96,6 @@ export function ContratoSemanal({
   async function gravarNotas(texto: string) {
     const v = texto.trim() || null;
     if (v !== (c.notas_comerciais || null)) await guardar(c, 'notas_comerciais', v);
-  }
-  async function alternarExcecao(sim: boolean) {
-    setExcecao(sim);
-    if (!sim) {
-      if (numOuVazio(c.desconto_comercial) != null) await guardar(c, 'desconto_comercial', null);
-      if (c.notas_comerciais) await guardar(c, 'notas_comerciais', null);
-    }
   }
 
   async function fecharRegisto() {
@@ -140,6 +132,119 @@ export function ContratoSemanal({
       ? 'Valor semanal (do contrato)'
       : 'Valor semanal (tabela)';
 
+  const avisos = (
+    <>
+      {!aluguer && inicio.base != null && inicio.base !== tabela && (
+        <p className="text-[11px] text-muted-foreground">
+          Contrato com valor próprio: mantém {eur(inicio.base)}/sem. (tabela atual: {eur(tabela)}/sem.).
+        </p>
+      )}
+      {aluguer && valorGravado != null && valorFinal != null && valorGravado !== valorFinal && (
+        <p className="text-[11px] text-amber-500">
+          Valor gravado neste contrato: {eur(valorGravado)}/sem. Ao fechar o registo passa a {eur(valorFinal)}/sem.
+        </p>
+      )}
+    </>
+  );
+
+  const campoViatura = (
+    <Campo label="Viatura" falta={!carro}>
+      <NativeSelect
+        className={cn('h-8 w-full text-xs', !carro && 'border-amber-500/60')}
+        value={c.carro_id ?? ''}
+        onChange={(e) => void guardar(c, 'carro_id', e.target.value ? Number(e.target.value) : null)}
+      >
+        <option value="">— escolher —</option>
+        {disponiveis.map((x) => (
+          <option key={x.id} value={x.id}>
+            {rotuloCarro(x)}
+            {ESTADOS_DISPONIVEIS_ALUGUER.includes(x.estado || '') ? '' : ` (${x.estado || 'sem estado'})`}
+          </option>
+        ))}
+      </NativeSelect>
+    </Campo>
+  );
+  const campoFonte = (
+    <Campo label={!c.fonte && fonteSugerida ? 'Fonte (da lead)' : 'Fonte'} falta={!c.fonte && !fonteSugerida}>
+      <NativeSelect
+        className={cn('h-8 w-full text-xs', !c.fonte && !fonteSugerida && 'border-amber-500/60')}
+        value={c.fonte || fonteSugerida || ''}
+        onChange={(e) => void guardar(c, 'fonte', e.target.value || null)}
+      >
+        <option value="">— escolher —</option>
+        {c.fonte && !fontesDoContrato(c.tipo).includes(c.fonte) && <option value={c.fonte}>{c.fonte} (antiga)</option>}
+        {fontesDoContrato(c.tipo).map((f) => (
+          <option key={f}>{f}</option>
+        ))}
+      </NativeSelect>
+    </Campo>
+  );
+  const campoDesconto = (
+    <Campo label="Desconto comercial (€/semana) · opcional">
+      <Input
+        key={`d-${c.id}-${c.desconto_comercial}`}
+        className="h-8 text-xs"
+        inputMode="decimal"
+        placeholder="0"
+        defaultValue={c.desconto_comercial ?? ''}
+        onBlur={(e) => void gravarDesconto(e.target.value)}
+      />
+      {valorFinal != null && (
+        <p className="mt-1 text-[11px] text-muted-foreground">
+          Valor final ao cliente: <span className="font-semibold text-foreground">{eur(valorFinal)}/sem.</span>
+        </p>
+      )}
+    </Campo>
+  );
+
+  // Registo por fechar: formulário simples, como o fecho da venda (Compra).
+  if (!fechado)
+    return (
+      <section className="space-y-3">
+        <div className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-3">
+          <Campo label="Cliente">
+            <Input className="h-8 text-xs" value={c.cliente_nome} disabled />
+          </Campo>
+          <Campo label="Tipo de cliente">
+            <Input className="h-8 text-xs" value="Motorista TVDE" disabled />
+          </Campo>
+          {campoFonte}
+        </div>
+        <div className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-3">
+          {aluguer && campoViatura}
+          <Campo label={rotuloBase + ' (€)'} falta={base == null}>
+            <Input
+              className="h-8 text-xs"
+              value={base == null ? (aluguer && carro ? 'sem valor na ficha' : '—') : `${eur(base)}/sem.`}
+              disabled
+            />
+            {aluguer && carro && base == null && (
+              <p className="mt-1 text-[11px] text-amber-500">Falta o valor semanal na ficha da viatura (Operações).</p>
+            )}
+          </Campo>
+          {campoDesconto}
+        </div>
+        <Campo label="Notas / exceção de negociação · opcional">
+          <Textarea
+            key={`n-${c.id}-${c.notas_comerciais}`}
+            className="min-h-[60px] text-xs"
+            placeholder="O que foi negociado e porquê"
+            defaultValue={c.notas_comerciais || ''}
+            onBlur={(e) => void gravarNotas(e.target.value)}
+          />
+        </Campo>
+        {avisos}
+        <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
+          <p className="text-[11px] text-muted-foreground">
+            Ao fechar, o valor semanal final fica gravado e os campos ficam bloqueados (podem editar-se depois).
+          </p>
+          <Button type="button" size="sm" disabled={aFechar} onClick={() => void fecharRegisto()}>
+            <Lock className="mr-1 h-3.5 w-3.5" /> {aFechar ? 'A fechar…' : 'Fechar registo'}
+          </Button>
+        </div>
+      </section>
+    );
+
   return (
     <>
       <Bloco titulo="Contrato" acao={botao}>
@@ -160,21 +265,7 @@ export function ContratoSemanal({
                 {carro ? [carro.matricula, nomeCarro(carro)].filter(Boolean).join(' · ') : 'por escolher'}
               </Linha>
             ) : (
-              <Campo label="Viatura" falta={!carro}>
-                <NativeSelect
-                  className={cn('h-8 w-full text-xs', !carro && 'border-amber-500/60')}
-                  value={c.carro_id ?? ''}
-                  onChange={(e) => void guardar(c, 'carro_id', e.target.value ? Number(e.target.value) : null)}
-                >
-                  <option value="">— escolher —</option>
-                  {disponiveis.map((x) => (
-                    <option key={x.id} value={x.id}>
-                      {rotuloCarro(x)}
-                      {ESTADOS_DISPONIVEIS_ALUGUER.includes(x.estado || '') ? '' : ` (${x.estado || 'sem estado'})`}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </Campo>
+              campoViatura
             ))}
           <Linha label={rotuloBase} aviso={base == null}>
             {base == null ? (aluguer && carro ? 'sem valor na ficha' : '—') : `${eur(base)}/sem.`}
@@ -182,29 +273,11 @@ export function ContratoSemanal({
           {bloqueado ? (
             <Linha label="Fonte">{c.fonte || fonteSugerida || '—'}</Linha>
           ) : (
-            <Campo label={!c.fonte && fonteSugerida ? 'Fonte (da lead)' : 'Fonte'} falta={!c.fonte && !fonteSugerida}>
-              <NativeSelect
-                className={cn('h-8 w-full text-xs', !c.fonte && !fonteSugerida && 'border-amber-500/60')}
-                value={c.fonte || fonteSugerida || ''}
-                onChange={(e) => void guardar(c, 'fonte', e.target.value || null)}
-              >
-                <option value="">— escolher —</option>
-                {c.fonte && !fontesDoContrato(c.tipo).includes(c.fonte) && <option value={c.fonte}>{c.fonte} (antiga)</option>}
-                {fontesDoContrato(c.tipo).map((f) => (
-                  <option key={f}>{f}</option>
-                ))}
-              </NativeSelect>
-            </Campo>
+            campoFonte
           )}
         </Grelha>
 
-        {!bloqueado && (
-          <label className="flex items-center gap-2 pt-1 text-xs">
-            <input type="checkbox" checked={excecao} onChange={(e) => void alternarExcecao(e.target.checked)} />
-            Desconto comercial / exceção de negociação
-          </label>
-        )}
-        {(excecao || (bloqueado && (desconto > 0 || c.notas_comerciais))) && (
+        {(!bloqueado || desconto > 0 || c.notas_comerciais) && (
           <div className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-3">
             {bloqueado ? (
               <>
@@ -215,18 +288,9 @@ export function ContratoSemanal({
               </>
             ) : (
               <>
-                <Campo label="Desconto (€/semana)">
-                  <Input
-                    key={`d-${c.id}-${c.desconto_comercial}`}
-                    className="h-8 text-xs"
-                    inputMode="decimal"
-                    placeholder="0"
-                    defaultValue={c.desconto_comercial ?? ''}
-                    onBlur={(e) => void gravarDesconto(e.target.value)}
-                  />
-                </Campo>
+                {campoDesconto}
                 <div className="sm:col-span-2">
-                  <Campo label="Notas (o que foi negociado e porquê)">
+                  <Campo label="Notas / exceção de negociação · opcional">
                     <Textarea
                       key={`n-${c.id}-${c.notas_comerciais}`}
                       className="min-h-[60px] text-xs"
@@ -240,16 +304,7 @@ export function ContratoSemanal({
           </div>
         )}
 
-        {!bloqueado && !aluguer && inicio.base != null && inicio.base !== tabela && (
-          <p className="text-[11px] text-muted-foreground">
-            Contrato com valor próprio: mantém {eur(inicio.base)}/sem. (tabela atual: {eur(tabela)}/sem.).
-          </p>
-        )}
-        {!bloqueado && aluguer && valorGravado != null && valorFinal != null && valorGravado !== valorFinal && (
-          <p className="text-[11px] text-amber-500">
-            Valor gravado neste contrato: {eur(valorGravado)}/sem. Ao fechar o registo passa a {eur(valorFinal)}/sem.
-          </p>
-        )}
+        {!bloqueado && avisos}
         <div className="flex items-baseline justify-between border-t border-border pt-2">
           <span className="text-xs text-muted-foreground">Valor semanal final</span>
           <span className="text-sm font-semibold">{valorFinal == null ? '—' : `${eur(valorFinal)}/sem.`}</span>
