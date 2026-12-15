@@ -17,7 +17,7 @@ import {
 import { fonteDaLead, fontesDoContrato, TIPOS_CONTRATO as TIPOS, campoValor, dataPt, valorDe } from '@/lib/operacoes/contratos';
 import { useQueryClient } from '@tanstack/react-query';
 import { FechoVenda } from './FechoVenda';
-import { ContratoSlot } from './ContratoSlot';
+import { ContratoSemanal } from './ContratoSemanal';
 import { Bloco, Campo, Grelha, Linha, ORIGEM } from './blocos';
 import { DadosVenda } from './DadosVenda';
 import { sincronizarVendaProvisoria, vendasProvisorias } from '@/lib/operacoes/vendaDetalhes';
@@ -162,8 +162,8 @@ export function ContratoDialog({
               <FechoVenda key={`${c.id}-${lead?.id || ''}`} contrato={c} lead={lead} />
             ) : (
               <div className="space-y-3">
-                {c.tipo === 'slot' ? (
-                  <ContratoSlot
+                {c.tipo === 'slot' || c.tipo === 'aluguer' ? (
+                  <ContratoSemanal
                     key={c.id}
                     contrato={c}
                     fonteSugerida={fonteDaLead(lead?.fonte, lead) || undefined}
@@ -306,7 +306,7 @@ export function ContratoDialog({
                   </Bloco>
                 )}
 
-                {c.tipo !== 'slot' && !porFechar && (
+                {c.tipo === 'compra' && !porFechar && (
                   <Bloco titulo="Viatura">
                     <Grelha>
                       <Campo label="Viatura" falta={!carro}>

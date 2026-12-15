@@ -5,9 +5,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { NativeSelect } from '@/components/operacoes/shared';
-import { useMotoristas, useUpdateContratoField } from '@/hooks/useOperacoes';
+import { useCarros, useMotoristas, useUpdateContratoField } from '@/hooks/useOperacoes';
 import { dataPt, fontesDoContrato } from '@/lib/operacoes/contratos';
 import { eur, toNum } from '@/lib/operacoes/custos';
+import { nomeCarro } from '@/lib/operacoes/identidadeViatura';
 import { useValorSlot, valorSlotFinal } from '@/lib/operacoes/slot';
 import type { Contrato } from '@/lib/operacoes/types';
 import { cn } from '@/lib/utils';
@@ -19,14 +20,19 @@ const numOuNull = (texto: string) => {
   const n = Number(t);
   return Number.isFinite(n) ? n : undefined;
 };
+const numOuVazio = (v: unknown) => (v == null || v === '' ? null : toNum(v));
+
+/** Viaturas que se podem escolher num contrato de aluguer (decidido 2026-12-15). */
+export const ESTADOS_DISPONIVEIS_ALUGUER = ['Para Aluguer', 'Para Venda e Aluguer'];
 
 /**
- * Fecho do contrato de Slot pela comercial.
- * - Valor semanal tabelado (Definições → Comercial); exceções só como desconto comercial + notas.
- * - Tipo de cliente é sempre Motorista TVDE.
+ * Fecho dos contratos semanais (Slot e Aluguer) pela comercial.
+ * - Tipo de cliente é sempre Motorista TVDE; saída e motivo não aparecem aqui.
+ * - Valor semanal: Slot → tabela nas Definições; Aluguer → valor semanal da ficha da viatura escolhida.
+ *   Exceções só como desconto comercial + notas.
  * - "Fechar registo" grava o valor final e bloqueia os campos; "Editar" volta a abri-los.
  */
-export function ContratoSlot({
+export function ContratoSemanal({
   contrato: c,
   extraCliente,
   fonteSugerida,
@@ -38,14 +44,31 @@ export function ContratoSlot({
 }) {
   const guardar = useUpdateContratoField();
   const { data: motoristas = [] } = useMotoristas();
+  const { data: carros = [] } = useCarros();
   const tabela = useValorSlot();
-  // Base do valor: contratos já com valor gravado mantêm-no (decidido 2026-12-15); só os novos usam a tabela.
-  // Lida uma vez ao abrir: num contrato fechado o valor gravado já tem o desconto, por isso soma-se de volta.
-  const [baseGravada] = useState<number | null>(() => {
-    if (c.valor_semanal == null || c.valor_semanal === '') return null;
-    return toNum(c.valor_semanal) + (c.registo_fechado_em ? toNum(c.desconto_comercial) || 0 : 0);
-  });
-  const base = baseGravada ?? tabela;
+  const aluguer = c.tipo === 'aluguer';
+
+  // Lido uma vez ao abrir: valor gravado no contrato (num registo fechado já tem o desconto, por isso soma-se de volta).
+  const [inicio] = useState(() => ({
+    base:
+      numOuVazio(c.valor_semanal) == null
+        ? null
+        : toNum(c.valor_semanal) + (c.registo_fechado_em ? toNum(c.desconto_comercial) || 0 : 0),
+    fechado: !!c.registo_fechado_em,
+    carroId: c.carro_id,
+  }));
+  const carro = c.carro_id ? carros.find((x) => x.id === c.carro_id) : undefined;
+  const valorCarro = carro ? numOuVazio(carro.valor_aluguer_semanal) : null;
+
+  // Base do valor semanal antes do desconto.
+  // Slot: contratos com valor gravado mantêm-no; os novos usam a tabela.
+  // Aluguer: valor da ficha da viatura; um registo fechado mantém o seu valor enquanto não se trocar a viatura.
+  const base: number | null = aluguer
+    ? inicio.fechado && c.carro_id === inicio.carroId && inicio.base != null
+      ? inicio.base
+      : valorCarro ?? inicio.base
+    : inicio.base ?? tabela;
+
   const [editando, setEditando] = useState(false);
   const [aFechar, setAFechar] = useState(false);
   const [excecao, setExcecao] = useState(() => !!toNum(c.desconto_comercial) || !!c.notas_comerciais);
@@ -53,16 +76,25 @@ export function ContratoSlot({
   const fechado = !!c.registo_fechado_em;
   const bloqueado = fechado && !editando;
   const desconto = toNum(c.desconto_comercial) || 0;
-  // Fechado: o valor ficou gravado no fecho (mudar a tabela depois não mexe nos contratos fechados).
-  const valorFinal = bloqueado && c.valor_semanal != null && c.valor_semanal !== '' ? toNum(c.valor_semanal) : valorSlotFinal(base, desconto);
+  const valorGravado = numOuVazio(c.valor_semanal);
+  // Fechado: o valor ficou gravado no fecho (mudar a tabela ou a ficha depois não mexe nos contratos fechados).
+  const valorFinal = bloqueado && valorGravado != null ? valorGravado : base == null ? null : valorSlotFinal(base, desconto);
   const motorista = c.motorista_id ? motoristas.find((m) => m.id === c.motorista_id) : undefined;
+
+  const disponiveis = carros
+    .filter((x) => ESTADOS_DISPONIVEIS_ALUGUER.includes(x.estado || '') || x.id === c.carro_id)
+    .sort((a, b) => (a.matricula || '').localeCompare(b.matricula || ''));
+  const rotuloCarro = (x: (typeof carros)[number]) =>
+    [x.matricula, nomeCarro(x), numOuVazio(x.valor_aluguer_semanal) != null ? `${eur(toNum(x.valor_aluguer_semanal))}/sem.` : null]
+      .filter(Boolean)
+      .join(' · ');
 
   async function gravarDesconto(texto: string) {
     const n = numOuNull(texto);
     if (n === undefined) return toast.error('Desconto inválido.');
-    if (n != null && (n < 0 || n > base)) return toast.error(`O desconto tem de estar entre 0 e ${eur(base)}.`);
-    if (n !== (c.desconto_comercial == null || c.desconto_comercial === '' ? null : toNum(c.desconto_comercial)))
-      await guardar(c, 'desconto_comercial', n);
+    const max = base ?? 0;
+    if (n != null && (n < 0 || n > max)) return toast.error(`O desconto tem de estar entre 0 e ${eur(max)}.`);
+    if (n !== numOuVazio(c.desconto_comercial)) await guardar(c, 'desconto_comercial', n);
   }
   async function gravarNotas(texto: string) {
     const v = texto.trim() || null;
@@ -71,13 +103,15 @@ export function ContratoSlot({
   async function alternarExcecao(sim: boolean) {
     setExcecao(sim);
     if (!sim) {
-      if (c.desconto_comercial != null && c.desconto_comercial !== '') await guardar(c, 'desconto_comercial', null);
+      if (numOuVazio(c.desconto_comercial) != null) await guardar(c, 'desconto_comercial', null);
       if (c.notas_comerciais) await guardar(c, 'notas_comerciais', null);
     }
   }
 
   async function fecharRegisto() {
     const fonte = c.fonte || fonteSugerida;
+    if (aluguer && !c.carro_id) return toast.error('Escolha a viatura antes de fechar o registo.');
+    if (base == null) return toast.error('A viatura não tem valor semanal na ficha. Preencha-o na Frota antes de fechar.');
     if (!fonte) return toast.error('Escolha a fonte antes de fechar o registo.');
     setAFechar(true);
     const ok =
@@ -102,6 +136,12 @@ export function ContratoSlot({
     </Button>
   );
 
+  const rotuloBase = aluguer
+    ? 'Valor semanal (viatura)'
+    : inicio.base != null
+      ? 'Valor semanal (do contrato)'
+      : 'Valor semanal (tabela)';
+
   return (
     <>
       <Bloco titulo="Contrato" acao={botao}>
@@ -116,7 +156,31 @@ export function ContratoSlot({
           <Linha label="Início">{dataPt(c.data_entrada)}</Linha>
           <Linha label="Origem do registo">{ORIGEM[c.registado_por || ''] || c.registado_por || '—'}</Linha>
           <Linha label="Tipo de cliente">Motorista TVDE</Linha>
-          <Linha label={baseGravada != null ? "Valor semanal (do contrato)" : "Valor semanal (tabela)"}>{eur(base)}/sem.</Linha>
+          {aluguer &&
+            (bloqueado ? (
+              <Linha label="Viatura" aviso={!carro}>
+                {carro ? [carro.matricula, nomeCarro(carro)].filter(Boolean).join(' · ') : 'por escolher'}
+              </Linha>
+            ) : (
+              <Campo label="Viatura" falta={!carro}>
+                <NativeSelect
+                  className={cn('h-8 w-full text-xs', !carro && 'border-amber-500/60')}
+                  value={c.carro_id ?? ''}
+                  onChange={(e) => void guardar(c, 'carro_id', e.target.value ? Number(e.target.value) : null)}
+                >
+                  <option value="">— escolher —</option>
+                  {disponiveis.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {rotuloCarro(x)}
+                      {ESTADOS_DISPONIVEIS_ALUGUER.includes(x.estado || '') ? '' : ` (${x.estado || 'sem estado'})`}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </Campo>
+            ))}
+          <Linha label={rotuloBase} aviso={base == null}>
+            {base == null ? (aluguer && carro ? 'sem valor na ficha' : '—') : `${eur(base)}/sem.`}
+          </Linha>
           {bloqueado ? (
             <Linha label="Fonte">{c.fonte || fonteSugerida || '—'}</Linha>
           ) : (
@@ -178,14 +242,19 @@ export function ContratoSlot({
           </div>
         )}
 
-        {!bloqueado && baseGravada != null && baseGravada !== tabela && (
+        {!bloqueado && !aluguer && inicio.base != null && inicio.base !== tabela && (
           <p className="text-[11px] text-muted-foreground">
-            Contrato com valor próprio: mantém {eur(baseGravada)}/sem. (tabela atual: {eur(tabela)}/sem.).
+            Contrato com valor próprio: mantém {eur(inicio.base)}/sem. (tabela atual: {eur(tabela)}/sem.).
+          </p>
+        )}
+        {!bloqueado && aluguer && valorGravado != null && valorFinal != null && valorGravado !== valorFinal && (
+          <p className="text-[11px] text-amber-500">
+            Valor gravado neste contrato: {eur(valorGravado)}/sem. Ao fechar o registo passa a {eur(valorFinal)}/sem.
           </p>
         )}
         <div className="flex items-baseline justify-between border-t border-border pt-2">
           <span className="text-xs text-muted-foreground">Valor semanal final</span>
-          <span className="text-sm font-semibold">{eur(valorFinal)}/sem.</span>
+          <span className="text-sm font-semibold">{valorFinal == null ? '—' : `${eur(valorFinal)}/sem.`}</span>
         </div>
       </Bloco>
 

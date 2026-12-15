@@ -12,8 +12,8 @@ export const valorDe = (c: Contrato) => {
 /** O que falta preencher à mão num contrato. */
 export function emFalta(c: Contrato): string[] {
   const f: string[] = [];
-  // Slot: o cliente é sempre Motorista TVDE (fica gravado ao fechar o registo).
-  if (!c.tipo_cliente && c.tipo !== 'slot') f.push('tipo de cliente');
+  // Slot e Aluguer: o cliente é sempre Motorista TVDE (fica gravado ao fechar o registo).
+  if (!c.tipo_cliente && c.tipo === 'compra') f.push('tipo de cliente');
   if (!valorDe(c)) f.push(c.tipo === 'compra' ? 'valor' : 'valor semanal');
   if (c.tipo !== 'slot' && !c.carro_id) f.push('viatura');
   if (!c.fonte) f.push('fonte');
