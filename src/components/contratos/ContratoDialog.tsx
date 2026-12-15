@@ -1,9 +1,5 @@
-import { useState } from 'react';
 import { toast } from 'sonner';
-import { MAX_FATURA_MB, faturaUrl, uploadFatura } from '@/lib/operacoes/central';
 import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
-import { NativeSelect } from '@/components/operacoes/shared';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
@@ -14,64 +10,22 @@ import {
   useUpdateContratoField,
   useVendasContratos,
 } from '@/hooks/useOperacoes';
-import { fonteDaLead, fontesDoContrato, TIPOS_CONTRATO as TIPOS, campoValor, dataPt, valorDe } from '@/lib/operacoes/contratos';
+import { fonteDaLead, TIPOS_CONTRATO as TIPOS, campoValor, dataPt, valorDe } from '@/lib/operacoes/contratos';
 import { useQueryClient } from '@tanstack/react-query';
 import { FechoVenda } from './FechoVenda';
-import { ContratoSlot } from './ContratoSlot';
-import { Bloco, Campo, Grelha, Linha, ORIGEM } from './blocos';
-import { DadosVenda } from './DadosVenda';
+import { ContratoCompra } from './ContratoCompra';
+import { ContratoSemanal } from './ContratoSemanal';
+import { Bloco, Grelha, Linha } from './blocos';
+import { ClienteVenda } from './ClienteVenda';
 import { sincronizarVendaProvisoria, vendasProvisorias } from '@/lib/operacoes/vendaDetalhes';
 import { eur, toNum } from '@/lib/operacoes/custos';
-import { nomeCarro } from '@/lib/operacoes/identidadeViatura';
 import type { Contrato } from '@/lib/operacoes/types';
 import { useLeadsPorId } from '@/lib/leads';
-import { cn } from '@/lib/utils';
 
 const vazio = (v: unknown) => v == null || v === '';
 const euroOu = (v: unknown) => (vazio(v) ? '—' : eur(toNum(v)));
 
 /** Comprovativo de emissão do crédito (intermediário): abre o ficheiro, ou permite anexá-lo se faltar. */
-function DocFinanciamento({ contrato: c }: { contrato: Contrato }) {
-  const guardar = useUpdateContratoField();
-  const [aEnviar, setAEnviar] = useState(false);
-  async function anexar(file: File | undefined) {
-    if (!file) return;
-    if (file.size > MAX_FATURA_MB * 1024 * 1024) return toast.error(`O ficheiro tem mais de ${MAX_FATURA_MB} MB.`);
-    setAEnviar(true);
-    try {
-      const path = await uploadFatura(file, c.data_entrada || undefined);
-      if ((await guardar(c, 'comprovativo_credito', path)) && (await guardar(c, 'comprovativo_credito_nome', file.name)))
-        toast.success('Documento de financiamento anexado');
-    } catch (e) {
-      toast.error(`Erro ao anexar: ${e instanceof Error ? e.message : String(e)}`);
-    } finally {
-      setAEnviar(false);
-    }
-  }
-  return (
-    <div className="min-w-0">
-      <div className="text-[11px] text-muted-foreground">Doc. de financiamento emitido</div>
-      {c.comprovativo_credito ? (
-        <a
-          href={faturaUrl(c.comprovativo_credito)}
-          target="_blank"
-          rel="noreferrer"
-          className="break-words text-sm text-primary hover:underline"
-        >
-          {c.comprovativo_credito_nome || 'abrir documento'}
-        </a>
-      ) : (
-        <Input
-          type="file"
-          accept="application/pdf,image/*"
-          disabled={aEnviar}
-          className="h-8 text-xs"
-          onChange={(e) => void anexar(e.target.files?.[0])}
-        />
-      )}
-    </div>
-  );
-}
 
 /** Tudo o que se sabe de um contrato: dados do contrato, cliente, lead, viatura e movimentos. */
 export function ContratoDialog({
@@ -96,25 +50,56 @@ export function ContratoDialog({
 
   const c = contrato;
   const carro = c?.carro_id ? carros.find((x) => x.id === c.carro_id) : undefined;
-  const motorista = c?.motorista_id ? motoristas.find((x) => x.id === c.motorista_id) : undefined;
+  // Pessoa dona do contrato (tabela única de pessoas) e, se for outra, o titular da fatura/crédito.
   const cliente = c
-    ? clientes.find(
-        (x) => (c.cliente_id && x.id === c.cliente_id) || (c.ghl_contact_id && x.ghl_contact_id === c.ghl_contact_id),
-      )
+    ? (c.cliente_id ? clientes.find((x) => x.id === c.cliente_id) : undefined) ||
+      (c.ghl_contact_id ? clientes.find((x) => x.ghl_contact_id === c.ghl_contact_id) : undefined)
     : undefined;
+  const titular = c?.titular_id ? clientes.find((x) => x.id === c.titular_id) : undefined;
+  // Ficha do Frota360 desta pessoa (motoristas.cliente_id).
+  const frota = cliente ? motoristas.find((m) => m.cliente_id === cliente.id) : undefined;
+  const frotaTexto = frota
+    ? [frota.tipo, frota.estado].filter(Boolean).join(' · ') || 'ligado'
+    : 'ainda não está no Frota360';
   const lead = leads?.[0];
   const movimentos = c
     ? movs.filter((m) => m.venda_id === c.id).sort((a, b) => (a.data || '').localeCompare(b.data || ''))
     : [];
-  const outros = c?.ghl_contact_id
+  const outros = c && (c.cliente_id || c.ghl_contact_id)
     ? contratos
-        .filter((x) => x.id !== c.id && x.ghl_contact_id === c.ghl_contact_id)
+        .filter(
+          (x) =>
+            x.id !== c.id &&
+            ((c.cliente_id && x.cliente_id === c.cliente_id) || (c.ghl_contact_id && x.ghl_contact_id === c.ghl_contact_id)),
+        )
         .sort((a, b) => (a.data_entrada || '').localeCompare(b.data_entrada || ''))
     : [];
   const valor = c ? valorDe(c) : null;
   // Venda ainda por fechar: contrato de compra sem a venda registada no Financeiro.
   const porFechar = c?.tipo === 'compra' && !movimentos.some((m) => m.tipo === 'Venda');
-  const titularDiferente = !!cliente && cliente.nome.trim() !== c?.cliente_nome.trim();
+  // Slot/Aluguer com o registo ainda por fechar: só o formulário da comercial (como o fecho da venda).
+  const semanalPorFechar = (c?.tipo === 'slot' || c?.tipo === 'aluguer') && !c.registo_fechado_em;
+  const titularDiferente = !!titular && titular.id !== cliente?.id;
+  // Ficha da fatura (NIF, morada, CC): do titular quando é outra pessoa, senão do próprio cliente.
+  const fichaCompra = titular || cliente;
+
+  // Dados da lead (DB Leads Log), mostrados dentro do card do Cliente.
+  const linhasLead = c?.ghl_opportunity_id ? (
+    aCarregarLead ? (
+      <Linha label="Lead">A carregar…</Linha>
+    ) : erroLead || !lead ? (
+      <Linha label="Lead" aviso>não encontrada na DB Leads Log</Linha>
+    ) : (
+      <>
+        <Linha label="Oferta">{lead.oferta || '—'}</Linha>
+        <Linha label="Registo da lead">{lead.data || '—'}</Linha>
+        <Linha label="Fonte (formulário)">{lead.fonte || '—'}</Linha>
+        <Linha label="Campanha">{lead.campanha || '—'}</Linha>
+        <Linha label="Ad set">{lead.adset || '—'}</Linha>
+        <Linha label="Criativo">{lead.criativo || '—'}</Linha>
+      </>
+    )
+  ) : null;
 
   async function gravarValor(texto: string) {
     if (!c) return;
@@ -133,11 +118,6 @@ export function ContratoDialog({
         toast.error(`O contrato ficou com o valor novo, mas o Financeiro não: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
-  }
-  async function gravarTexto(campo: 'fonte' | 'motivo_saida', texto: string) {
-    if (!c) return;
-    const v = texto.trim() || null;
-    if (v !== (c[campo] || null)) await guardar(c, campo, v);
   }
   const emCurso = c ? !c.data_saida && c.tipo !== 'compra' : false;
 
@@ -160,16 +140,23 @@ export function ContratoDialog({
 
             {porFechar ? (
               <FechoVenda key={`${c.id}-${lead?.id || ''}`} contrato={c} lead={lead} />
+            ) : semanalPorFechar ? (
+              <ContratoSemanal
+                key={c.id}
+                contrato={c}
+                fonteSugerida={fonteDaLead(lead?.fonte, lead) || undefined}
+              />
             ) : (
               <div className="space-y-3">
-                {c.tipo === 'slot' ? (
-                  <ContratoSlot
+                {c.tipo === 'slot' || c.tipo === 'aluguer' ? (
+                  <ContratoSemanal
                     key={c.id}
                     contrato={c}
                     fonteSugerida={fonteDaLead(lead?.fonte, lead) || undefined}
                     extraCliente={
                       <>
-                        {titularDiferente && <Linha label="Titular">{cliente!.nome}</Linha>}
+                        {titularDiferente && <Linha label="Titular da fatura / crédito">{titular!.nome}</Linha>}
+                        <Linha label="Frota360" aviso={!frota}>{frotaTexto}</Linha>
                         {cliente?.nif && <Linha label="NIF">{cliente.nif}</Linha>}
                         {cliente?.telefone && <Linha label="Telefone">{cliente.telefone}</Linha>}
                         {cliente?.email && <Linha label="Email">{cliente.email}</Linha>}
@@ -177,196 +164,48 @@ export function ContratoDialog({
                           {c.ghl_contact_id || 'sem contacto (não entra no LTV)'}
                         </Linha>
                         <Linha label="Oportunidade GHL">{c.ghl_opportunity_id || '—'}</Linha>
+                        {linhasLead}
                       </>
                     }
                   />
                 ) : (
                   <>
-                <Bloco titulo="Contrato">
-                  <Grelha>
-                    <Linha label="Data da lead">{dataPt(c.data_lead)}</Linha>
-                    <Linha label={c.tipo === 'compra' ? 'Data da venda' : 'Início'}>{dataPt(c.data_entrada)}</Linha>
-                    <Linha label="Origem do registo">{ORIGEM[c.registado_por || ''] || c.registado_por || '—'}</Linha>
-                    <Campo label="Tipo de cliente" falta={!c.tipo_cliente}>
-                      <NativeSelect
-                        className={cn('h-8 w-full text-xs', !c.tipo_cliente && 'border-amber-500/60')}
-                        value={c.tipo_cliente || ''}
-                        onChange={(e) => void guardar(c, 'tipo_cliente', e.target.value || null)}
-                      >
-                        <option value="">— classificar —</option>
-                        <option value="TVDE">Motorista TVDE</option>
-                        <option value="Investidor">Investidor</option>
-                        <option value="Particular">Particular</option>
-                      </NativeSelect>
-                    </Campo>
-                    <Campo label={c.tipo === 'compra' ? 'Valor (€)' : 'Valor semanal (€)'} falta={!valor}>
-                      <Input
-                        key={`v-${c.id}-${valor}`}
-                        className={cn('h-8 text-xs', !valor && 'border-amber-500/60')}
-                        inputMode="decimal"
-                        placeholder={c.tipo === 'compra' ? 'preço' : '€/semana'}
-                        defaultValue={valor ?? ''}
-                        onBlur={(e) => void gravarValor(e.target.value)}
-                      />
-                    </Campo>
-                    <Campo label="Fonte" falta={!c.fonte}>
-                      <NativeSelect
-                        className={cn('h-8 w-full text-xs', !c.fonte && 'border-amber-500/60')}
-                        value={c.fonte || ''}
-                        onChange={(e) => void guardar(c, 'fonte', e.target.value || null)}
-                      >
-                        <option value="">— escolher —</option>
-                        {c.fonte && !fontesDoContrato(c.tipo).includes(c.fonte) && (
-                          <option value={c.fonte}>{c.fonte} (antiga)</option>
-                        )}
-                        {fontesDoContrato(c.tipo).map((f) => (
-                          <option key={f}>{f}</option>
-                        ))}
-                      </NativeSelect>
-                    </Campo>
-                    {c.tipo !== 'compra' && (
+                <ContratoCompra
+                  key={c.id}
+                  contrato={c}
+                  valor={valor}
+                  gravarValor={gravarValor}
+                  movsCarro={carro ? movs.filter((m) => m.carro_id === carro.id) : []}
+                  slot={outros.find((o) => o.tipo === 'slot')}
+                />
+
+                {fichaCompra ? (
+                  <ClienteVenda
+                    key={fichaCompra.id}
+                    cliente={fichaCompra}
+                    contrato={c}
+                    extra={
                       <>
-                        <Campo label="Saída">
-                          <Input
-                            type="date"
-                            className="h-8 text-xs"
-                            value={c.data_saida?.slice(0, 10) || ''}
-                            onChange={(e) => void guardar(c, 'data_saida', e.target.value || null)}
-                          />
-                        </Campo>
-                        <Campo label="Motivo de saída">
-                          <Input
-                            key={`m-${c.id}-${c.motivo_saida}`}
-                            className="h-8 text-xs"
-                            placeholder={c.data_saida ? 'porque saiu?' : ''}
-                            defaultValue={c.motivo_saida || ''}
-                            onBlur={(e) => void gravarTexto('motivo_saida', e.target.value)}
-                          />
-                        </Campo>
+                        {titularDiferente && <Linha label="Cliente do contrato">{cliente?.nome || c.cliente_nome}</Linha>}
+                        <Linha label="Frota360" aviso={!frota}>{frotaTexto}</Linha>
+                        <Linha label="Contacto GHL" aviso={!c.ghl_contact_id}>
+                          {c.ghl_contact_id || 'sem contacto (não entra no LTV)'}
+                        </Linha>
+                        <Linha label="Oportunidade GHL">{c.ghl_opportunity_id || '—'}</Linha>
+                        {linhasLead}
                       </>
-                    )}
-                  </Grelha>
-                </Bloco>
-
-                <Bloco titulo="Cliente">
-                  <Grelha>
-                    <Linha label="Nome">{c.cliente_nome}</Linha>
-                    {titularDiferente && <Linha label="Titular da fatura / crédito">{cliente!.nome}</Linha>}
-                    {cliente?.nif && <Linha label="NIF">{cliente.nif}</Linha>}
-                    {cliente?.telefone && <Linha label="Telefone">{cliente.telefone}</Linha>}
-                    {cliente?.email && <Linha label="Email">{cliente.email}</Linha>}
-                    <Linha label="Contacto GHL" aviso={!c.ghl_contact_id}>
-                      {c.ghl_contact_id || 'sem contacto (não entra no LTV)'}
-                    </Linha>
-                    <Linha label="Oportunidade GHL">{c.ghl_opportunity_id || '—'}</Linha>
-                    {c.tipo !== 'compra' && (
-                      <Campo label="Motorista" falta={!motorista}>
-                        <NativeSelect
-                          className="h-8 w-full text-xs"
-                          value={c.motorista_id ?? ''}
-                          onChange={(e) =>
-                            void guardar(c, 'motorista_id', e.target.value ? Number(e.target.value) : null)
-                          }
-                        >
-                          <option value="">— não ligado —</option>
-                          {motoristas
-                            .slice()
-                            .sort((a, b) => (a.nome || '').localeCompare(b.nome || ''))
-                            .map((m) => (
-                              <option key={m.id} value={m.id}>
-                                {m.nome || `#${m.id}`}
-                                {m.tipo ? ` · ${m.tipo}` : ''}
-                              </option>
-                            ))}
-                        </NativeSelect>
-                      </Campo>
-                    )}
-                  </Grelha>
-                </Bloco>
-
-                  </>
-                )}
-
-                {c.ghl_opportunity_id && (
-                  <Bloco titulo="Lead (DB Leads Log)">
-                    {aCarregarLead ? (
-                      <p className="text-xs text-muted-foreground">A carregar…</p>
-                    ) : erroLead || !lead ? (
-                      <p className="text-xs text-muted-foreground">Lead não encontrada na DB Leads Log.</p>
-                    ) : (
-                      <Grelha>
-                        <Linha label="Oferta">{lead.oferta || '—'}</Linha>
-                        <Linha label="Registo">{lead.data || '—'}</Linha>
-                        <Linha label="Fonte (formulário)">{lead.fonte || '—'}</Linha>
-                        <Linha label="Campanha">{lead.campanha || '—'}</Linha>
-                        <Linha label="Ad set">{lead.adset || '—'}</Linha>
-                        <Linha label="Criativo">{lead.criativo || '—'}</Linha>
-                      </Grelha>
-                    )}
-                  </Bloco>
-                )}
-
-                {c.tipo !== 'slot' && !porFechar && (
-                  <Bloco titulo="Viatura">
+                    }
+                  />
+                ) : (
+                  <Bloco titulo="Cliente">
                     <Grelha>
-                      <Campo label="Viatura" falta={!carro}>
-                        <NativeSelect
-                          className={cn('h-8 w-full text-xs', !carro && 'border-amber-500/60')}
-                          value={c.carro_id ?? ''}
-                          onChange={(e) => void guardar(c, 'carro_id', e.target.value ? Number(e.target.value) : null)}
-                        >
-                          <option value="">— escolher —</option>
-                          {carros
-                            .slice()
-                            .sort((a, b) => (a.matricula || '').localeCompare(b.matricula || ''))
-                            .map((x) => (
-                              <option key={x.id} value={x.id}>
-                                {[x.matricula, nomeCarro(x)].filter(Boolean).join(' · ')}
-                              </option>
-                            ))}
-                        </NativeSelect>
-                      </Campo>
-                      {carro && <Linha label="Estado">{carro.estado || '—'}</Linha>}
+                      <Linha label="Nome">{c.cliente_nome}</Linha>
+                      <Linha label="Ficha" aviso>sem ficha de pessoa ligada a este contrato</Linha>
+                      {linhasLead}
                     </Grelha>
                   </Bloco>
                 )}
-
-                {/* Dados da venda: editam-se aqui (e no Financeiro), nunca nas Operações. */}
-                {c.tipo === 'compra' && !porFechar && carro && (
-                  <>
-                    <DadosVenda carro={carro} contrato={c} movs={movs.filter((m) => m.carro_id === carro.id)} />
-                    <Bloco titulo="Financiamento">
-                      <Grelha>
-                        {!vazio(c.desconto_comercial) && (
-                          <Linha label="Desconto comercial">{euroOu(c.desconto_comercial)}</Linha>
-                        )}
-                        <DocFinanciamento contrato={c} />
-                      </Grelha>
-                    </Bloco>
                   </>
-                )}
-                {c.tipo === 'compra' && !porFechar && !carro && (
-                  <Bloco titulo="Dados da venda">
-                    <p className="text-xs text-amber-500">
-                      Escolha a viatura vendida (bloco Viatura) para editar os dados da venda e a ficha do cliente.
-                    </p>
-                    <Grelha>
-                      <Linha label="Valor faturado (c/ IVA)">
-                        {vazio(c.valor_faturado) ? 'igual ao valor real' : euroOu(c.valor_faturado)}
-                      </Linha>
-                      <Linha label="Entrada inicial / outro valor">
-                        {euroOu(c.entrada_inicial)}
-                        {c.entrada_descricao ? ` · ${c.entrada_descricao}` : ''}
-                      </Linha>
-                      <Linha label="Comissão de financiamento">
-                        {vazio(c.comissao_financiamento_pct) ? '—' : `${toNum(c.comissao_financiamento_pct)}%`}
-                      </Linha>
-                      {!vazio(c.desconto_comercial) && (
-                        <Linha label="Desconto comercial">{euroOu(c.desconto_comercial)}</Linha>
-                      )}
-                      <DocFinanciamento contrato={c} />
-                    </Grelha>
-                  </Bloco>
                 )}
 
                 <Bloco titulo={`Movimentos ligados (${movimentos.length})`}>

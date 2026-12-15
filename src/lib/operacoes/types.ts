@@ -62,6 +62,9 @@ export interface Motorista {
   nome: string | null;
   email: string | null;
   tipo: string | null;
+  estado?: string | null;
+  /** Pessoa (clientes) a que esta ficha do Frota360 pertence. */
+  cliente_id?: number | null;
 }
 
 export interface Investidor {
@@ -261,6 +264,8 @@ export interface Contrato {
   /** Prestação mensal final do crédito (€). */
   prestacao_mensal?: number | string | null;
   prazo_credito_meses?: number | string | null;
+  /** Titular da fatura/crédito quando é outra pessoa (ex.: familiar). Vazio = o próprio cliente. */
+  titular_id?: number | null;
   /** Notas da comercial: exceções de negociação, condições especiais. */
   notas_comerciais?: string | null;
   /** Quando a comercial fechou o registo (campos bloqueados até carregar em Editar). */
