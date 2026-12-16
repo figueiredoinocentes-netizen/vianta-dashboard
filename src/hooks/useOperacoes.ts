@@ -18,6 +18,7 @@ import type {
   Movimento,
   Ocorrencia,
   Pagamento,
+  ServicoTurismo,
   Sinistro,
   EstadoLog,
 } from '@/lib/operacoes/types';
@@ -45,6 +46,8 @@ export const useOcorrencias = () => useCentralList<Ocorrencia>('ocorrencias');
 export const useSinistros = () => useCentralList<Sinistro>('sinistros');
 export const useEstadosLog = () => useCentralList<EstadoLog>('estados_log');
 export const useFinanceiro = () => useCentralList<Movimento>('financeiro');
+/** Serviços de Turismo da app de transfers (tabela `transfers`, só leitura). */
+export const useServicosTurismo = () => useCentralList<ServicoTurismo>('servicos_turismo');
 export const useVendasContratos = () => useCentralList<Contrato>('vendas');
 export const useVendasMargem = () => useCentralList<ContratoMargem>('vendas_margem');
 

@@ -15,10 +15,17 @@ const TABLE_MAP = {
   configuracoes: 'configuracoes',
   vendas: 'vendas',
   vendas_margem: 'vendas_margem',
+  // Serviços de Turismo da app de transfers (vianta-transfers): só leitura, para o P&L.
+  servicos_turismo: 'transfers',
 };
 
-// Vistas: só leitura.
-const READ_ONLY = new Set(['vendas_margem']);
+// Vistas e tabelas de outras apps: só leitura.
+const READ_ONLY = new Set(['vendas_margem', 'transfers']);
+
+// Colunas devolvidas por tabela (por defeito todas). Nos serviços de Turismo não saem telefones nem notas.
+const SELECT = {
+  transfers: 'id,hotel,partner_id,name,date,status,price,payment,service_type,car_type,origin,destination,dir',
+};
 
 const PROD_ORIGIN = 'https://vianta-dashboard.netlify.app';
 // Matches Netlify branch/deploy-preview subdomains for this same site, e.g.
@@ -198,7 +205,7 @@ export const handler = async (event) => {
 
   try {
     if (event.httpMethod === 'GET') {
-      const url = `${baseUrl}?select=*`;
+      const url = `${baseUrl}?select=${SELECT[table] || '*'}`;
       const res = await fetch(url, { headers });
       if (!res.ok) return await supaErr(res, `GET ${table}`, origin);
       const data = await res.json();
