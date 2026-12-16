@@ -16,6 +16,8 @@ export interface SelecaoPL {
 }
 
 const norm = (t: string) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+/** Data da parcela: do movimento ou do serviço da app. */
+const dataParcela = (p: Parcela) => (p.mov?.data || p.servico?.date || '').slice(0, 10);
 
 /** Lista dos movimentos que compõem um valor do P&L. Clicar num movimento abre a fatura. */
 export function MovimentosPLDialog({
@@ -30,11 +32,12 @@ export function MovimentosPLDialog({
   const [q, setQ] = useState('');
   const lista = useMemo(() => {
     const t = norm(q.trim());
-    const ps = [...(selecao?.parcelas || [])].sort((a, b) => (a.mov?.data || '').localeCompare(b.mov?.data || ''));
+    const ps = [...(selecao?.parcelas || [])].sort((a, b) => dataParcela(a).localeCompare(dataParcela(b)));
     if (!t) return ps;
     return ps.filter((p) =>
       norm(
-        [p.mov?.data, p.mov?.n_documento, p.mov?.contraparte, p.mov?.descricao, p.mov?.categoria, p.mov?.centro_custo, p.nota, p.carro?.matricula]
+        [p.mov?.data, p.mov?.n_documento, p.mov?.contraparte, p.mov?.descricao, p.mov?.categoria, p.mov?.centro_custo, p.nota, p.carro?.matricula,
+          p.servico?.date, p.servico?.hotel, p.servico?.name, p.servico?.origin, p.servico?.destination]
           .filter(Boolean)
           .join(' '),
       ).includes(t),
@@ -69,6 +72,22 @@ export function MovimentosPLDialog({
             <tbody>
               {lista.map((p, i) => {
                 const m = p.mov;
+                const s = p.servico;
+                if (s)
+                  return (
+                    <tr key={`s${s.id}-${i}`} className="border-t border-border/60">
+                      <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{dataParcela(p) || '—'}</td>
+                      <td className="whitespace-nowrap px-2 py-1.5">Serviço app</td>
+                      <td className="px-2 py-1.5">{s.hotel || '—'}</td>
+                      <td className="px-2 py-1.5">
+                        <div>{[s.name, s.origin && s.destination ? `${s.origin} → ${s.destination}` : null].filter(Boolean).join(' · ') || '—'}</div>
+                        {p.nota && <div className="text-[10px] text-muted-foreground">{p.nota}</div>}
+                      </td>
+                      <td className="whitespace-nowrap px-2 py-1.5">Turismo</td>
+                      <td className="px-2 py-1.5">{s.status || '—'}</td>
+                      <td className="whitespace-nowrap px-2 py-1.5 text-right font-medium tabular-nums">{eur(p.valor)}</td>
+                    </tr>
+                  );
                 return (
                   <tr
                     key={`${m?.id ?? 'c' + (p.carro?.id ?? i)}-${i}`}

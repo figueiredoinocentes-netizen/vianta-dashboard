@@ -7,7 +7,7 @@ import DashboardLayout from '@/components/layout/DashboardLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ErrorBox } from '@/components/operacoes/shared';
-import { useCarros, useConfiguracoes, useFinanceiro, useGuardarConfiguracao } from '@/hooks/useOperacoes';
+import { useCarros, useConfiguracoes, useFinanceiro, useGuardarConfiguracao, useServicosTurismo } from '@/hooks/useOperacoes';
 import { FaturaDialog } from '@/components/financeiro/FaturaDialog';
 import { VehicleDetailDialog } from '@/components/operacoes/VehicleDetailDialog';
 import { nomeCarro } from '@/lib/operacoes/identidadeViatura';
@@ -48,6 +48,7 @@ const COLUNAS: (Area | 'Total')[] = [...AREAS, 'Total'];
 export default function FinanceiroPL() {
   const { data: movs = [], isLoading, isError } = useFinanceiro();
   const { data: carros = [] } = useCarros();
+  const { data: servicos = [], isLoading: aCarregarServicos, isError: erroServicos } = useServicosTurismo();
   const { data: configs } = useConfiguracoes();
   const guardarConfig = useGuardarConfiguracao();
 
@@ -73,8 +74,8 @@ export default function FinanceiroPL() {
       const d = dataDe(m);
       return d.startsWith(anoAtivo) && (!mesesSel.length || mesesSel.includes(d.slice(0, 7)));
     };
-    return calcularMatriz(movs, carros, noPeriodo, criterios);
-  }, [movs, carros, criterios, anoAtivo, mesesSel]);
+    return calcularMatriz(movs, carros, noPeriodo, criterios, servicos);
+  }, [movs, carros, criterios, anoAtivo, mesesSel, servicos]);
 
   const comTotal = (v: Valores) => ({ ...v, Total: totalDe(v) });
   const rend = comTotal(r.rendimentos);
@@ -221,7 +222,12 @@ export default function FinanceiroPL() {
           </div>
         </div>
 
-        {isLoading ? (
+        {erroServicos && (
+          <p className="rounded-md border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-xs text-amber-600 dark:text-amber-400">
+            Não foi possível carregar os serviços da app de transfers: o Turismo mostra só as faturas.
+          </p>
+        )}
+        {isLoading || aCarregarServicos ? (
           <div className="h-64 animate-pulse rounded-xl bg-muted" />
         ) : (
           <>

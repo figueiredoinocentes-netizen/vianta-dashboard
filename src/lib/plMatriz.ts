@@ -1,8 +1,9 @@
 // P&L — Matriz de margem bruta por área de negócio (TVDE / Turismo / Stand).
 // Estrutura da sheet "MATRIZ DE MARGEM POR ÁREA DE NEGÓCIO" (Dos Inocentes, Lda), 2026-11-30.
-// Tudo s/ IVA. Fonte: tabela `financeiro` (+ `carros` para o custo das vendas do Stand).
+// Tudo s/ IVA. Fonte: tabela `financeiro` (+ `carros` para o custo das vendas do Stand,
+// + `transfers` — serviços da app de transfers — para a receita do Turismo).
 import { comissaoFixaInvestidor, eComissaoInvestidor, precoCompraFatura, resumoCarro, toNum } from '@/lib/operacoes/custos';
-import type { Carro, Movimento } from '@/lib/operacoes/types';
+import type { Carro, Movimento, ServicoTurismo } from '@/lib/operacoes/types';
 
 export const AREAS = ['TVDE', 'Turismo', 'Stand'] as const;
 export type Area = (typeof AREAS)[number];
@@ -30,7 +31,7 @@ export interface LinhaDef {
 export const LINHAS: LinhaDef[] = [
   { id: 'plataformas', nome: 'Plataformas', grupo: 'rendimentos', fonte: 'Rendimento bruto mensal da Uber e da Bolt (portais das plataformas), sem IVA, registado com a natureza "Rendimento de plataformas" (tipo Receita, centro TVDE). Mais as faturas emitidas com centro TVDE.' },
   { id: 'garagem', nome: 'Garagem', grupo: 'rendimentos', fonte: 'Vendas e outros proveitos da Gestão de Frota, validados com as faturas emitidas (centro Stand).' },
-  { id: 'turismo', nome: 'Turismo', grupo: 'rendimentos', fonte: 'Faturas emitidas do Turismo (centro Turismo).' },
+  { id: 'turismo', nome: 'Turismo', grupo: 'rendimentos', fonte: 'Serviços da app de transfers (concluídos, por faturar, ou confirmados com data já passada), com ou sem fatura: preço da app tratado como c/ IVA a 6% (por confirmar). Mais as faturas emitidas do Turismo (centro Turismo) de clientes que não passam pela app (ex.: Choice Car, Daytrip, InterCruises) e todas as anteriores à app. A fatura de um serviço que já está na app não volta a contar. InterCruises conta só pelas faturas.' },
   { id: 'custo_vendas', nome: 'Custo das vendas', grupo: 'gastos', fonte: 'Valor de compra e custos da viatura (Gestão de Frota), das viaturas vendidas no período.' },
   { id: 'pessoal', nome: 'Pessoal', grupo: 'gastos', fonte: 'Recibos verdes / faturas e mapa de ordenados (natureza "Pessoal"), imputados por pessoa.', naturezas: ['Pessoal'] },
   { id: 'motoristas', nome: 'Motoristas', grupo: 'gastos', fonte: 'Repasse mensal a motoristas (Frota360), registado com a natureza "Pagamento a motoristas". É o líquido que o motorista recebe, já sem combustível, energia e portagens.', naturezas: ['Pagamento a motoristas'] },
@@ -118,7 +119,28 @@ export interface Parcela {
   nota?: string;
   /** Viatura a que se refere (custo das vendas). */
   carro?: Carro;
+  /** Serviço da app de transfers (receita do Turismo). */
+  servico?: ServicoTurismo;
 }
+
+// ── Receita do Turismo: serviços da app de transfers + faturas de clientes fora da app ──
+/** Taxa de IVA assumida no preço da app (transporte de passageiros). Por confirmar. */
+export const IVA_SERVICOS_TURISMO = 0.06;
+/** Parceiros que contam só pelas faturas (a maior parte do que é faturado não passa pela app). */
+const PARCEIROS_SO_FATURAS = /intercruises/;
+const eB2C = (s: ServicoTurismo) => /cliente final|b2c/.test(norm(s.hotel));
+/** Data do serviço (YYYY-MM-DD). */
+export const dataServico = (s: ServicoTurismo) => (s.date || '').slice(0, 10);
+/** Serviço já feito: concluído ou por faturar; confirmado só se a data já passou. */
+export function servicoConta(s: ServicoTurismo, hoje: string): boolean {
+  const st = norm(s.status);
+  if (st === 'concluido' || st === 'por-faturar') return true;
+  return st === 'confirmado' && dataServico(s) !== '' && dataServico(s) <= hoje;
+}
+/** Palavras que identificam um parceiro (sem as genéricas), para o ligar à contraparte das faturas. */
+const GENERICAS = new Set(['hotel', 'hotels', 'house', 'country', 'collection', 'vignette', 'lda', 'unipessoal', 'sa', 'cliente', 'final', 'b2c', 'the', 'lisboa', 'lisbon', 'cascais', 'sintra', 'porto', 'tours', 'travel']);
+const chavesParceiro = (nome: string | null | undefined) =>
+  norm(nome).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !GENERICAS.has(w));
 export type Detalhe = Record<LinhaId, Record<Area, Parcela[]>>;
 
 export interface ResultadoPL {
@@ -159,6 +181,8 @@ export function calcularMatriz(
   carros: Carro[],
   noPeriodo: (m: Movimento) => boolean,
   criterios: CriteriosPL = CRITERIOS_PADRAO,
+  servicos: ServicoTurismo[] = [],
+  hoje: string = new Date().toISOString().slice(0, 10),
 ): ResultadoPL {
   const linhas = Object.fromEntries(LINHAS.map((l) => [l.id, zero()])) as Record<LinhaId, Valores>;
   const porClassificar = { receita: 0, gastos: 0, n: 0 };
@@ -207,6 +231,34 @@ export function calcularMatriz(
     if (!dataVenda.has(cid) || d < dataVenda.get(cid)!) dataVenda.set(cid, d);
   }
 
+  // ── Turismo: serviços da app (com ou sem fatura) ──
+  const servicosApp = servicos.filter((s) => !PARCEIROS_SO_FATURAS.test(norm(s.hotel)) && servicoConta(s, hoje));
+  /** Início da app: faturas anteriores contam sempre (não há serviços com que as comparar). */
+  const inicioApp = servicosApp.map(dataServico).filter(Boolean).sort()[0] || '9999-12-31';
+  const chavesApp = new Set(servicosApp.filter((s) => !eB2C(s)).flatMap((s) => chavesParceiro(s.hotel)));
+  const clientesB2C = servicosApp.filter(eB2C).map((s) => norm(s.name));
+  /** Fatura do Turismo de um cliente que já está na app: a receita conta pelo serviço, não pela fatura. */
+  const faturaCobertaPelaApp = (m: Movimento) => {
+    if ((m.data || '').slice(0, 10) < inicioApp) return false;
+    const c = norm(m.contraparte);
+    if (!c) return false;
+    if (chavesParceiro(m.contraparte).some((w) => chavesApp.has(w))) return true;
+    return clientesB2C.some((n) => n && (n.includes(c) || c.includes(n)));
+  };
+  for (const s of servicosApp) {
+    if (!noPeriodo({ data: dataServico(s) } as Movimento)) continue;
+    const preco = toNum(s.price);
+    const tipo = norm(s.service_type) === 'tour' ? 'Tour' : 'Transfer';
+    somar('turismo', 'Turismo', {
+      mov: null,
+      servico: s,
+      valor: preco / (1 + IVA_SERVICOS_TURISMO),
+      nota: preco > 0
+        ? `Serviço da app · ${tipo} · ${preco.toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} € c/ IVA`
+        : `Serviço da app · ${tipo} · sem preço`,
+    });
+  }
+
   // ── Rendimentos ──
   const carrosVendidos = new Set<number>(); // vendidos no período
   const vendasSemViatura: Movimento[] = [];
@@ -223,6 +275,11 @@ export function calcularMatriz(
       porClassificar.receita += sv(m);
       porClassificar.n++;
       detalhePorClassificar.push({ mov: m, valor: sv(m), nota: 'Rendimento sem centro de custo' });
+      continue;
+    }
+    if (area === 'Turismo' && faturaCobertaPelaApp(m)) {
+      // Fica no detalhe a 0 €, para se ver que foi considerada.
+      somar('turismo', area, { mov: m, valor: 0, nota: 'Fatura de cliente da app: a receita conta pelos serviços da app' });
       continue;
     }
     somar(area === 'TVDE' ? 'plataformas' : area === 'Stand' ? 'garagem' : 'turismo', area, { mov: m, valor: sv(m) });

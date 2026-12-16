@@ -271,3 +271,29 @@ export interface Contrato {
   /** Quando a comercial fechou o registo (campos bloqueados até carregar em Editar). */
   registo_fechado_em?: string | null;
 }
+
+/**
+ * Serviço de Turismo (transfer/tour) da app de transfers — tabela `transfers` do Supabase, só leitura.
+ * Os valores vêm como texto (esquema herdado da sheet "DB Transfers").
+ */
+export interface ServicoTurismo {
+  id: string;
+  /** Parceiro (hotel, agência) ou "Cliente FINAL (B2C)". */
+  hotel: string | null;
+  partner_id: string | null;
+  /** Nome do cliente final. */
+  name: string | null;
+  /** YYYY-MM-DD */
+  date: string | null;
+  /** pendente | confirmado | concluido | por-faturar | cancelado */
+  status: string | null;
+  /** Preço ao cliente (€). */
+  price: string | number | null;
+  /** hotel | driver (quem recebe o pagamento) */
+  payment?: string | null;
+  service_type?: string | null;
+  car_type?: string | null;
+  origin?: string | null;
+  destination?: string | null;
+  dir?: string | null;
+}
