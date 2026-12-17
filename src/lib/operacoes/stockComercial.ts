@@ -8,7 +8,7 @@ export type GestaoComercial = 'Venda' | 'Aluguer';
  */
 export const ESTADOS_EDITAVEIS_VENDA = ['Para Venda', 'Acordo Verbal'] as const;
 
-// ⚠️ Repetido em netlify/functions/stock-venda-publico.js (site de compra): mudar os dois.
+// ⚠️ Repetido em netlify/functions/stock-venda-publico.cjs (site de compra): mudar os dois.
 const ESTADOS_VISIVEIS = [
   'Para Venda',
   'Acordo Verbal',
