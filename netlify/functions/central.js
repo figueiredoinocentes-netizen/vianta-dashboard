@@ -17,6 +17,11 @@ const TABLE_MAP = {
   vendas_margem: 'vendas_margem',
   // Serviços de Turismo da app de transfers (vianta-transfers): só leitura, para o P&L.
   servicos_turismo: 'transfers',
+  // Marketing → Paid (criação de anúncios).
+  paid_personas: 'paid_personas',
+  paid_conceitos: 'paid_conceitos',
+  paid_anuncios: 'paid_anuncios',
+  paid_blocos: 'paid_blocos',
 };
 
 // Vistas e tabelas de outras apps: só leitura.

@@ -18,7 +18,11 @@ export type CentralType =
   | 'configuracoes'
   | 'vendas'
   | 'vendas_margem'
-  | 'servicos_turismo';
+  | 'servicos_turismo'
+  | 'paid_personas'
+  | 'paid_conceitos'
+  | 'paid_anuncios'
+  | 'paid_blocos';
 
 async function readJson(r: Response) {
   return r.json().catch(() => ({}));
