@@ -141,3 +141,58 @@ describe('comissão do investidor em valor fixo no P&L', () => {
     expect(r.linhas.comissoes_investidores.Stand).toBe(800);
   });
 });
+
+describe('faturas SAF-T de tipo Venda', () => {
+  const cs = [{ id: 181, tipo_gestao: 'Venda', matricula: '33-ZF-97', preco_compra: '5000' }] as unknown as Carro[];
+
+  it('contam como venda do carro (Garagem + custo das vendas)', () => {
+    const r = calcularMatriz(
+      [mov({ tipo: 'Venda', n_documento: 'SAFT 1 2026/9', carro_id: 181, valor: 9250, valor_sem_iva: 7520.33, centro_custo: 'Stand', data: '2026-03-12' })],
+      cs, todos,
+    );
+    expect(r.linhas.garagem.Stand).toBe(7520.33);
+    expect(r.linhas.custo_vendas.Stand).toBe(5000);
+  });
+
+  it('associada a uma venda validada: conta só a venda validada', () => {
+    const r = calcularMatriz(
+      [
+        mov({ tipo: 'Venda', n_documento: 'SAFT 1 2026/9', carro_id: 181, valor: 9250, valor_sem_iva: 7520.33, centro_custo: 'Stand', obs: 'Associada à venda (movimento 2)' }),
+        mov({ tipo: 'Venda', n_documento: '2026/9', carro_id: 181, valor: 9250, valor_sem_iva: 7520.33, centro_custo: 'Stand' }),
+      ],
+      cs, todos,
+    );
+    expect(r.linhas.garagem.Stand).toBe(7520.33);
+  });
+});
+
+describe('alienação de ativos fixos do TVDE', () => {
+  const cs = [
+    { id: 181, tipo_gestao: 'Venda', matricula: '33-ZF-97', ativo_fixo_tvde: true, data_compra: '2023-10-30' },
+  ] as unknown as Carro[];
+
+  it('venda − compra + amortização (duodécimos), no TVDE e fora da Garagem / Custo das vendas', () => {
+    const r = calcularMatriz(
+      [
+        mov({ tipo: 'Compra', carro_id: 181, valor: -14099.99, valor_sem_iva: -12000, centro_custo: 'Stand', data: '2023-10-30' }),
+        mov({ carro_id: 181, valor: -123, valor_sem_iva: -100, categoria: 'Manutenção', centro_custo: 'TVDE', data: '2026-01-10' }),
+        mov({ tipo: 'Venda', n_documento: 'SAFT 1 2026/9', carro_id: 181, valor: 9250, valor_sem_iva: 7520.33, centro_custo: 'Stand', data: '2026-03-12' }),
+      ],
+      cs, todos,
+    );
+    // out/2023 → mar/2026 = 29 duodécimos; 12000 × 29/60 = 5800
+    expect(r.linhas.ativos_fixos.TVDE).toBeCloseTo(7520.33 - 12000 + 5800, 2);
+    expect(r.linhas.garagem.Stand).toBe(0);
+    expect(r.linhas.custo_vendas.Stand).toBe(0);
+    expect(r.linhas.manutencao.TVDE).toBe(100);
+    expect(r.emStock).toBe(0);
+    expect(r.nVendas).toBe(0);
+  });
+
+  it('amortização limitada a 60 duodécimos', async () => {
+    const { duodecimos } = await import('@/lib/plMatriz');
+    expect(duodecimos('2018-01-15', '2026-03-01')).toBe(60);
+    expect(duodecimos('2023-10-30', '2026-03-12')).toBe(29);
+    expect(duodecimos('2026-03-01', '2026-03-20')).toBe(0);
+  });
+});
