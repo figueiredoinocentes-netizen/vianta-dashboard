@@ -602,10 +602,9 @@ const Marketing = () => {
                 return (
                   <div key={e.label} className="flex items-center gap-3 text-sm">
                     <span className="w-[190px] shrink-0 text-muted-foreground">{e.label}</span>
-                    <div className="flex-1 min-w-0">
-                      <div className="h-7 rounded-md bg-primary/80 flex items-center px-2 text-xs font-semibold text-primary-foreground transition-all" style={{ width: `${largura}%` }}>
-                        {e.valor}
-                      </div>
+                    <div className="flex-1 min-w-0 flex items-center gap-2">
+                      <div className="h-7 rounded-md bg-primary/80 transition-all" style={{ width: `${largura * 0.85}%` }} />
+                      <span className="text-sm font-semibold text-foreground">{e.valor}</span>
                     </div>
                     <span className="w-[70px] shrink-0 text-right text-xs text-muted-foreground" title="Conversão face à etapa anterior">
                       {conv !== null ? `${conv.toFixed(conv < 10 ? 1 : 0)}%` : ''}
