@@ -1,7 +1,7 @@
 // O estado disponível tem de combinar com o tipo de gestão (caso real: Tesla com
 // gestão «Venda» em «Para Aluguer» aparecia no Stock de Venda com o selo de aluguer).
 import { describe, expect, it, vi } from 'vitest';
-import { erroEstadoGestao } from '@/lib/operacoes/estadoRequisitos';
+import { erroEstadoGestao, estadoAjustadoAGestao } from '@/lib/operacoes/estadoRequisitos';
 
 describe('erroEstadoGestao', () => {
   it('recusa gestão Venda em Para Aluguer', () => {
@@ -17,10 +17,18 @@ describe('erroEstadoGestao', () => {
   });
   it('aceita as combinações coerentes', () => {
     expect(erroEstadoGestao('Venda', 'Para Venda')).toBeNull();
-    expect(erroEstadoGestao('Venda e Aluguer', 'Para Venda')).toBeNull();
     expect(erroEstadoGestao('Aluguer', 'Para Aluguer')).toBeNull();
     expect(erroEstadoGestao('Slot', 'Para Aluguer')).toBeNull();
-    expect(erroEstadoGestao('Venda e Aluguer', 'Para Aluguer')).toBeNull();
+  });
+  it('gestão mista não pode ficar só em Para Venda ou Para Aluguer', () => {
+    expect(erroEstadoGestao('Venda e Aluguer', 'Para Venda')).not.toBeNull();
+    expect(erroEstadoGestao('Venda e Aluguer', 'Para Aluguer')).not.toBeNull();
+  });
+  it('ao mudar a gestão o estado disponível acompanha', () => {
+    expect(estadoAjustadoAGestao('Venda e Aluguer', 'Para Venda')).toBe('Para Venda e Aluguer');
+    expect(estadoAjustadoAGestao('Venda', 'Para Venda e Aluguer')).toBe('Para Venda');
+    expect(estadoAjustadoAGestao('Slot', 'Para Venda')).toBe('Para Aluguer');
+    expect(estadoAjustadoAGestao('Venda e Aluguer', 'Alugado')).toBe('Alugado');
   });
   it('tipo de gestão vazio não pode ficar disponível', () => {
     expect(erroEstadoGestao(null, 'Para Venda')).toContain('vazio');

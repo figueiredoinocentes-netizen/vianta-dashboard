@@ -161,8 +161,8 @@ function camposFichaEmFalta(registo, estado) {
 
 // Estado × tipo de gestão. ⚠️ Manter em sincronia com GESTAO_POR_ESTADO em estadoRequisitos.ts
 const GESTAO_POR_ESTADO = {
-  'Para Venda': ['Venda', TIPO_GESTAO_MISTO],
-  'Para Aluguer': ['Aluguer', 'Slot', TIPO_GESTAO_MISTO],
+  'Para Venda': ['Venda'],
+  'Para Aluguer': ['Aluguer', 'Slot'],
   [ESTADO_MISTO]: [TIPO_GESTAO_MISTO],
 };
 
