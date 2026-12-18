@@ -15,6 +15,7 @@ import { usePersistedFilters } from '@/hooks/usePersistedFilters';
 import { useSourceMapping, getCanal, getTipo } from '@/hooks/useSourceMapping';
 import { Users, TrendingUp, Target, Percent, DollarSign, CalendarIcon } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { startOfWeek, format, parseISO, subDays, startOfMonth, startOfDay, endOfDay } from 'date-fns';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
@@ -331,6 +332,45 @@ const Marketing = () => {
   const custoLead = semInvestimento ? null : safeDivide(investimento!, totalLeads);
   const custoSQL = semInvestimento ? null : safeDivide(investimento!, sqls);
   const cpa = semInvestimento ? null : safeDivide(investimento!, fechos);
+
+  // --- Funil de marketing (escada de métricas: context/funil-e-metricas-tvde.md) ---
+  // Leads e SQL iguais aos cards. Etapas de crédito só na Compra; cada uma conta as leads com
+  // movimento no período nessa etapa ou numa mais à frente (quem salta etapas não some do funil).
+  const funil = useMemo(() => {
+    const range = getDateRange(period, customFrom, customTo);
+    const inRange = (d: Date) => period === 'all' || (d >= range.from && d <= range.to);
+    const pipelines = oferta === 'all' ? [...new Set(configs.map(c => c.pipeline_name))] : [oferta];
+    const compra = oferta.toLowerCase() === 'compra';
+    const drilled = hasDrill ? new Set(filtered.map(l => l.nome).filter(Boolean)) : null;
+    const cadeia = compra
+      ? ['Pré Aprovação Submetida', 'Crédito Aprovado', 'Financiamento Emitido', 'Fechado']
+      : ['Fechado'];
+    const nivelPorStage = new Map<string, number>();
+    cadeia.forEach((st, i) => {
+      pipelines.flatMap(pl => expandStagesWithAliases([st], pl, visualConfig)).forEach(x => nivelPorStage.set(x, i));
+    });
+    const nivelMax = new Map<string, number>();
+    for (const m of qualityMetrics.relevantMovementsAllTime) {
+      const n = nivelPorStage.get(m.stage.trim());
+      if (n === undefined || !m.date) continue;
+      const d = new Date(m.date);
+      if (isNaN(d.getTime()) || !inRange(d)) continue;
+      if (drilled && !drilled.has(m.nome)) continue;
+      nivelMax.set(m.nome, Math.max(nivelMax.get(m.nome) ?? -1, n));
+    }
+    const atingiu = (i: number) => [...nivelMax.values()].filter(v => v >= i).length;
+    const rotulos: Record<string, string> = {
+      'Pré Aprovação Submetida': 'Pré-aprovações submetidas',
+      'Crédito Aprovado': 'Créditos aprovados',
+      'Financiamento Emitido': 'Financiamentos emitidos',
+      'Fechado': 'Fechos',
+    };
+    return [
+      { label: 'Leads', valor: totalLeads },
+      { label: 'SQL (leads qualificadas)', valor: sqls },
+      ...cadeia.map((st, i) => ({ label: rotulos[st], valor: atingiu(i) })),
+    ];
+  }, [qualityMetrics.relevantMovementsAllTime, configs, visualConfig, oferta, period, customFrom, customTo, hasDrill, filtered, totalLeads, sqls]);
   const sqlsFecho = safeDivide(sqls, fechos);
 
 
@@ -542,6 +582,48 @@ const Marketing = () => {
           </TabsList>
 
           <TabsContent value="visao-geral" className="space-y-6">
+        {/* Funil de marketing */}
+        <Card className="glass-card border-border">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-medium text-foreground">Funil de marketing</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              <div className="flex items-center gap-3 text-sm pb-1">
+                <span className="w-[190px] shrink-0 text-muted-foreground">Investimento</span>
+                <span className="font-semibold text-foreground">{hasDrill ? '—' : semInvestimento ? 'Sem dados' : `€${investimento!.toFixed(0)}`}</span>
+              </div>
+              {funil.map((e, i) => {
+                const topo = Math.max(1, funil[0].valor);
+                const largura = Math.max(4, (e.valor / topo) * 100);
+                const anterior = i > 0 ? funil[i - 1].valor : null;
+                const conv = anterior ? (e.valor / anterior) * 100 : null;
+                const custo = !hasDrill && !semInvestimento && e.valor > 0 ? investimento! / e.valor : null;
+                return (
+                  <div key={e.label} className="flex items-center gap-3 text-sm">
+                    <span className="w-[190px] shrink-0 text-muted-foreground">{e.label}</span>
+                    <div className="flex-1 min-w-0">
+                      <div className="h-7 rounded-md bg-primary/80 flex items-center px-2 text-xs font-semibold text-primary-foreground transition-all" style={{ width: `${largura}%` }}>
+                        {e.valor}
+                      </div>
+                    </div>
+                    <span className="w-[70px] shrink-0 text-right text-xs text-muted-foreground" title="Conversão face à etapa anterior">
+                      {conv !== null ? `${conv.toFixed(conv < 10 ? 1 : 0)}%` : ''}
+                    </span>
+                    <span className="w-[90px] shrink-0 text-right text-xs text-muted-foreground" title="Investimento ÷ nº nesta etapa">
+                      {custo !== null ? `€${custo.toFixed(custo < 10 ? 2 : 0)}/cada` : '—'}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-3">
+              Conta o que aconteceu no período escolhido. {oferta.toLowerCase() === 'compra' ? 'As etapas de crédito só existem na Compra. ' : 'Escolhe a oferta Compra para ver as etapas de crédito. '}
+              Custo por pré-aprovação, crédito ou fecho só é fiável em meses já fechados (2+ meses): o mês em curso ainda está a amadurecer.
+            </p>
+          </CardContent>
+        </Card>
+
         {/* Quality KPIs */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <KPICard
