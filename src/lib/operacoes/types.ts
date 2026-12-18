@@ -55,6 +55,8 @@ export interface Carro {
   data_venda?: string | null;
   /** 'Compra' (fatura de compra no Financeiro) | 'Consignação'. Viaturas antigas: null. */
   aquisicao?: string | null;
+  /** Ativo fixo do TVDE (esteve em aluguer): no P&L a venda é alienação de ativo no TVDE, não venda do Stand. */
+  ativo_fixo_tvde?: boolean | null;
 }
 
 export interface Motorista {

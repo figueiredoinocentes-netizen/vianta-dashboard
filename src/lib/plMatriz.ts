@@ -10,7 +10,7 @@ export type Area = (typeof AREAS)[number];
 export type Valores = Record<Area, number>;
 
 export type LinhaId =
-  | 'plataformas' | 'garagem' | 'turismo'
+  | 'plataformas' | 'garagem' | 'turismo' | 'ativos_fixos'
   | 'custo_vendas' | 'pessoal' | 'motoristas' | 'comissoes_investidores' | 'comissoes_plataformas'
   | 'seguros' | 'combustiveis' | 'manutencao' | 'portagens' | 'outros';
 
@@ -32,6 +32,7 @@ export const LINHAS: LinhaDef[] = [
   { id: 'plataformas', nome: 'Plataformas', grupo: 'rendimentos', fonte: 'Rendimento bruto mensal da Uber e da Bolt (portais das plataformas), sem IVA, registado com a natureza "Rendimento de plataformas" (tipo Receita, centro TVDE). Mais as faturas emitidas com centro TVDE.' },
   { id: 'garagem', nome: 'Garagem', grupo: 'rendimentos', fonte: 'Vendas e outros proveitos da Gestão de Frota, validados com as faturas emitidas (centro Stand).' },
   { id: 'turismo', nome: 'Turismo', grupo: 'rendimentos', fonte: 'Serviços da app de transfers (concluídos, por faturar, ou confirmados com data já passada), com ou sem fatura: preço da app tratado como c/ IVA a 6% (por confirmar). Mais as faturas emitidas do Turismo (centro Turismo) de clientes que não passam pela app (ex.: Choice Car, Daytrip, InterCruises) e todas as anteriores à app. A fatura de um serviço que já está na app não volta a contar. InterCruises conta só pelas faturas.' },
+  { id: 'ativos_fixos', nome: 'Alienação de ativos fixos', grupo: 'rendimentos', fonte: 'Venda de viaturas marcadas como "Ativo fixo do TVDE" na ficha (estiveram em aluguer antes de serem vendidas). Mais ou menos-valia = venda s/ IVA − custo de compra + amortização acumulada. Amortização em 5 anos (60 duodécimos) do custo de compra, contando os meses desde o mês da aquisição até ao mês anterior ao da venda. Não entra na Garagem nem no Custo das vendas.' },
   { id: 'custo_vendas', nome: 'Custo das vendas', grupo: 'gastos', fonte: 'Valor de compra e custos da viatura (Gestão de Frota), das viaturas vendidas no período.' },
   { id: 'pessoal', nome: 'Pessoal', grupo: 'gastos', fonte: 'Recibos verdes / faturas e mapa de ordenados (natureza "Pessoal"), imputados por pessoa.', naturezas: ['Pessoal'] },
   { id: 'motoristas', nome: 'Motoristas', grupo: 'gastos', fonte: 'Repasse mensal a motoristas (Frota360), registado com a natureza "Pagamento a motoristas". É o líquido que o motorista recebe, já sem combustível, energia e portagens.', naturezas: ['Pagamento a motoristas'] },
@@ -90,8 +91,20 @@ const eRendimentoPlataformas = (m: Movimento) =>
 /** Fatura de comissão das plataformas guardada só como documento: a comissão entra pelo valor descontado nos portais. */
 export const NATUREZA_COMISSAO_FATURADA = 'Comissão de plataformas (fatura)';
 const eSoDocumento = (m: Movimento) => norm(m.categoria) === norm(NATUREZA_COMISSAO_FATURADA);
-/** Fatura emitida (linha SAF-T) que conta como receita. */
-export const eReceitaSaft = (m: Movimento) => eSaft(m) && m.tipo !== 'Venda' && !anulada(m) && toNum(m.valor) > 0;
+/** Fatura SAF-T escolhida ao validar uma venda do dashboard: a receita conta pelo movimento da venda validada. */
+const eFaturaAssociada = (m: Movimento) => (m.obs || '').includes('Associada à venda');
+/** Fatura emitida (linha SAF-T) que conta como receita. As de tipo Venda também, salvo se associadas a uma venda validada. */
+export const eReceitaSaft = (m: Movimento) =>
+  eSaft(m) && !(m.tipo === 'Venda' && eFaturaAssociada(m)) && !anulada(m) && toNum(m.valor) > 0;
+/** Amortização do ativo fixo do TVDE: 5 anos (60 duodécimos). */
+export const DUODECIMOS_AMORTIZACAO = 60;
+/** Duodécimos desde o mês da aquisição até ao mês anterior ao da venda (0 a 60). */
+export function duodecimos(aquisicao: string, venda: string): number {
+  const [ya, ma] = aquisicao.slice(0, 7).split('-').map(Number);
+  const [yv, mv] = venda.slice(0, 7).split('-').map(Number);
+  if (!ya || !ma || !yv || !mv) return 0;
+  return Math.min(DUODECIMOS_AMORTIZACAO, Math.max(0, (yv - ya) * 12 + (mv - ma)));
+}
 export const eReceita = (m: Movimento) => eReceitaSaft(m) || eVendaViatura(m) || eRendimentoPlataformas(m);
 export const eGasto = (m: Movimento) =>
   !eSaft(m) && m.tipo !== 'Compra' && !eSoDocumento(m) && (toNum(m.valor) < 0 || (toNum(m.valor) === 0 && (m.tipo === 'Custo' || m.tipo === 'Despesa')));
@@ -217,7 +230,9 @@ export function calcularMatriz(
   // ── Vendas de viaturas (todas as datas): venda registada no dashboard ou fatura SAF-T com a matrícula ──
   const carroDaReceita = (m: Movimento): number | null => {
     if (eVendaViatura(m)) return m.carro_id ?? null;
-    if (!eReceitaSaft(m) || m.centro_custo !== 'Stand') return null;
+    if (!eReceitaSaft(m)) return null;
+    if (m.tipo === 'Venda' && m.carro_id != null) return m.carro_id;
+    if (m.centro_custo !== 'Stand') return null;
     const mat = (m.descricao || '').toUpperCase().match(/\b([A-Z0-9]{2}-[A-Z0-9]{2}-[A-Z0-9]{2})\b/);
     return (mat && carroPorMatricula.get(norm(mat[1]).replace(/[^a-z0-9]/g, ''))?.id) ?? null;
   };
@@ -230,6 +245,8 @@ export function calcularMatriz(
     const d = (m.data || '').slice(0, 10);
     if (!dataVenda.has(cid) || d < dataVenda.get(cid)!) dataVenda.set(cid, d);
   }
+  /** Viatura que foi ativo fixo do TVDE: a venda é alienação de ativo, não venda do Stand. */
+  const eAtivo = (cid: number | null | undefined) => cid != null && !!carroPorId.get(cid)?.ativo_fixo_tvde;
 
   // ── Turismo: serviços da app (com ou sem fatura) ──
   const servicosApp = servicos.filter((s) => !PARCEIROS_SO_FATURAS.test(norm(s.hotel)) && servicoConta(s, hoje));
@@ -262,9 +279,16 @@ export function calcularMatriz(
   // ── Rendimentos ──
   const carrosVendidos = new Set<number>(); // vendidos no período
   const vendasSemViatura: Movimento[] = [];
+  const ativosVendidos = new Map<number, Movimento[]>(); // ativos fixos do TVDE vendidos no período → receitas da venda
   for (const m of movs) {
     if (!noPeriodo(m) || !eReceita(m)) continue;
     const cid = carroDaReceita(m);
+    if (eAtivo(cid)) {
+      // A mesma venda registada no dashboard e faturada (SAF-T) conta só pela fatura.
+      if (eVendaViatura(m) && temFaturaSaft.has(cid!)) continue;
+      ativosVendidos.set(cid!, [...(ativosVendidos.get(cid!) || []), m]);
+      continue;
+    }
     if (cid != null) carrosVendidos.add(cid);
     else if ((eVendaViatura(m) || m.centro_custo === 'Stand') && /venda|\b[A-Z0-9]{2}-[A-Z0-9]{2}-[A-Z0-9]{2}\b/i.test(m.descricao || ''))
       vendasSemViatura.push(m);
@@ -288,11 +312,47 @@ export function calcularMatriz(
   // ── Custo das vendas (Stand): compra + custos da viatura até à data da venda ──
   // A comissão do investidor registada não é custo da viatura: vai para a linha "Comissões a investidores".
   const custoAteVenda = (m: Movimento) =>
-    !eComissaoInvestidor(m) &&
+    !eComissaoInvestidor(m) && !eAtivo(m.carro_id) &&
     m.carro_id != null && dataVenda.has(m.carro_id) && (m.data || '').slice(0, 10) <= dataVenda.get(m.carro_id)!;
   const semPrecoCompra: ResultadoPL['semPrecoCompra'] = [];
   const semPctInvestidor: ResultadoPL['semPctInvestidor'] = [];
   const semProprietario: ResultadoPL['semProprietario'] = [];
+
+  // ── Alienação de ativos fixos (TVDE): venda s/ IVA − custo de compra + amortização acumulada ──
+  // Os custos da viatura enquanto esteve no TVDE ficam nas linhas da natureza (não vão para o custo das vendas).
+  for (const [cid, vendas] of ativosVendidos) {
+    const carro = carroPorId.get(cid);
+    const doCarro = movs.filter((m) => m.carro_id === cid);
+    const mat = carro?.matricula || `viatura ${cid}`;
+    for (const m of vendas) somar('ativos_fixos', 'TVDE', { mov: m, valor: sv(m), nota: `Venda s/ IVA · ${mat}`, carro });
+    const faturasCompra = doCarro.filter((x) => x.tipo === 'Compra');
+    let compra = 0;
+    if (faturasCompra.length) {
+      for (const m of faturasCompra) {
+        compra += sv(m);
+        somar('ativos_fixos', 'TVDE', { mov: m, valor: -sv(m), nota: `Custo de compra · ${mat}`, carro });
+      }
+    } else if (carro && toNum(carro.preco_compra) > 0) {
+      compra = toNum(carro.preco_compra);
+      somar('ativos_fixos', 'TVDE', { mov: null, valor: -compra, nota: `Custo de compra (ficha) · ${mat}`, carro });
+    }
+    const venda = dataVenda.get(cid) || '';
+    if (!(compra > 0)) {
+      semPrecoCompra.push({ carroId: cid, carro, dataVenda: venda });
+      continue;
+    }
+    const aquisicao = (carro?.data_compra || faturasCompra.map((m) => (m.data || '').slice(0, 10)).filter(Boolean).sort()[0] || '').slice(0, 10);
+    const n = aquisicao ? duodecimos(aquisicao, venda) : 0;
+    const dataPt = (d: string) => d.split('-').reverse().join('/');
+    somar('ativos_fixos', 'TVDE', {
+      mov: null,
+      valor: (compra * n) / DUODECIMOS_AMORTIZACAO,
+      nota: aquisicao
+        ? `Amortização acumulada: ${n}/${DUODECIMOS_AMORTIZACAO} duodécimos (aquisição ${dataPt(aquisicao)}, venda ${dataPt(venda)}) · ${mat}`
+        : `Amortização acumulada: sem data de aquisição (0) · ${mat}`,
+      carro,
+    });
+  }
   for (const cid of carrosVendidos) {
     const carro = carroPorId.get(cid);
     const doCarro = movs.filter((m) => m.carro_id === cid);
@@ -343,7 +403,7 @@ export function calcularMatriz(
       });
   }
   const eViaturaEmStock = (m: Movimento) =>
-    m.carro_id != null && !dataVenda.has(m.carro_id) && carroPorId.get(m.carro_id)?.tipo_gestao === 'Venda';
+    m.carro_id != null && !dataVenda.has(m.carro_id) && !eAtivo(m.carro_id) && carroPorId.get(m.carro_id)?.tipo_gestao === 'Venda';
 
   // ── Restantes gastos ──
   const imputaveis = new Map<LinhaId, Movimento[]>();

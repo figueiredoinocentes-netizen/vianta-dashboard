@@ -87,6 +87,23 @@ export function AquisicaoViatura({
         </NativeSelect>
       </Field>
 
+      <label className="flex items-start gap-2 text-xs text-foreground">
+        <input
+          type="checkbox"
+          className="mt-0.5"
+          checked={!!carro.ativo_fixo_tvde}
+          onChange={async (e) => {
+            if (await update(carro, 'ativo_fixo_tvde', e.target.checked)) toast.success('Guardado');
+          }}
+        />
+        <span>
+          Ativo fixo do TVDE
+          <span className="block text-muted-foreground">
+            Esteve em aluguer antes de ser vendida. No P&L, a venda conta como alienação de ativo no TVDE (amortização a 5 anos), não como venda do Stand.
+          </span>
+        </span>
+      </label>
+
       {compras.map((m) => (
         <div key={m.id} className="flex items-center gap-3 rounded-md border border-border bg-background/40 p-2">
           {m.ficheiro ? (
