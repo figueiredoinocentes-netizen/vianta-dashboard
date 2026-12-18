@@ -99,7 +99,7 @@ export function AquisicaoViatura({
         <span>
           Ativo fixo do TVDE
           <span className="block text-muted-foreground">
-            Esteve em aluguer antes de ser vendida. No P&L, a venda conta como alienação de ativo no TVDE (amortização a 5 anos), não como venda do Stand.
+            Esteve em aluguer antes de ser vendida. No P&L, a venda conta como alienação de ativo no TVDE (amortização a 5 anos), não como venda do Stand. Marca-se sozinha quando uma viatura da Vianta que esteve "Alugado" passa a "Vendido".
           </span>
         </span>
       </label>
