@@ -51,6 +51,8 @@ import {
   camposEmFalta,
   camposObrigatorios,
   erroEstadoGestao,
+  estadoAjustadoAGestao,
+  estadoCombinaComGestao,
   exigeFicha,
   faltamParaEstado,
   hibridoTemEletrico,
@@ -543,7 +545,13 @@ function Body({
               />
             )}
             <Field label="Tipo Gestão">
-              <NativeSelect value={form.gestao} onChange={(e) => set('gestao', e.target.value)}>
+              <NativeSelect
+                value={form.gestao}
+                onChange={(e) => {
+                  const gestao = e.target.value;
+                  setForm((f) => ({ ...f, gestao, estado: estadoAjustadoAGestao(gestao, f.estado) }));
+                }}
+              >
                 <option>Aluguer</option>
                 <option>Venda</option>
                 <option>Venda e Aluguer</option>
@@ -555,6 +563,7 @@ function Body({
                 {STATUSES.filter(
                   (st) =>
                     estadoEscolhivel(st, carro.estado) &&
+                    (st === form.estado || estadoCombinaComGestao(form.gestao, st)) &&
                     (st !== 'Acordo Verbal' || (form.gestao !== 'Aluguer' && form.gestao !== 'Slot')),
                 ).map((st) => (
                   <option key={st}>{st}</option>

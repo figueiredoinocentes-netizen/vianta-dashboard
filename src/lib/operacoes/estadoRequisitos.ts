@@ -140,11 +140,29 @@ export function mensagemCamposEmFalta(faltam: CampoObrigatorio[], estado: string
  * com o selo de aluguer. Estados fora desta lista não têm restrição.
  * ⚠️ Replicado em `netlify/functions/central.js` (GESTAO_POR_ESTADO).
  */
+// Gestão mista só pode estar em «Para Venda e Aluguer»: as propostas e os contratos
+// filtram pelo estado, e um misto em «Para Venda» desaparecia das propostas de aluguer.
 export const GESTAO_POR_ESTADO: Record<string, readonly string[]> = {
-  'Para Venda': ['Venda', TIPO_GESTAO_MISTO],
-  'Para Aluguer': ['Aluguer', 'Slot', TIPO_GESTAO_MISTO],
+  'Para Venda': ['Venda'],
+  'Para Aluguer': ['Aluguer', 'Slot'],
   [ESTADO_MISTO]: [TIPO_GESTAO_MISTO],
 };
+
+/** O estado pode ser escolhido para este tipo de gestão (estados sem restrição: sempre). */
+export const estadoCombinaComGestao = (tipoGestao: string | null | undefined, estado: string) =>
+  erroEstadoGestao(tipoGestao, estado) === null;
+
+/**
+ * Ao mudar o tipo de gestão, um estado disponível que deixe de combinar passa ao
+ * estado disponível desse tipo (ex.: «Para Venda» → «Para Venda e Aluguer»).
+ */
+export function estadoAjustadoAGestao(tipoGestao: string, estado: string): string {
+  if (!GESTAO_POR_ESTADO[estado] || estadoCombinaComGestao(tipoGestao, estado)) return estado;
+  if (tipoGestao === TIPO_GESTAO_MISTO) return ESTADO_MISTO;
+  if (tipoGestao === 'Venda') return 'Para Venda';
+  if (tipoGestao === 'Aluguer' || tipoGestao === 'Slot') return 'Para Aluguer';
+  return estado;
+}
 
 /** Mensagem de erro quando o estado não combina com o tipo de gestão; `null` quando combina. */
 export function erroEstadoGestao(

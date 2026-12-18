@@ -30,7 +30,7 @@ import {
 } from '@/lib/faturaCompra';
 import { lerComissaoInvestidor, toNum } from '@/lib/operacoes/custos';
 import { ComissaoInvestidorCampo } from './ComissaoInvestidorCampo';
-import { erroEstadoGestao, faltamParaEstado, hibridoTemEletrico } from '@/lib/operacoes/estadoRequisitos';
+import { erroEstadoGestao, estadoAjustadoAGestao, estadoCombinaComGestao, faltamParaEstado, hibridoTemEletrico } from '@/lib/operacoes/estadoRequisitos';
 import { useCentralWrites, useInvestidores, useCarros, errorMessage } from '@/hooks/useOperacoes';
 import { marcasRegistadas, nomeCarro } from '@/lib/operacoes/identidadeViatura';
 import { Field, NativeSelect } from './shared';
@@ -364,7 +364,13 @@ export function NovaViaturaDialog({
               />
             )}
             <Field label="Tipo Gestão">
-              <NativeSelect value={form.gestao} onChange={(e) => set('gestao', e.target.value)}>
+              <NativeSelect
+                value={form.gestao}
+                onChange={(e) => {
+                  const gestao = e.target.value;
+                  setForm((f) => ({ ...f, gestao, estado: estadoAjustadoAGestao(gestao, f.estado) }));
+                }}
+              >
                 <option>Aluguer</option>
                 <option>Venda</option>
                 <option>Venda e Aluguer</option>
@@ -373,7 +379,7 @@ export function NovaViaturaDialog({
             </Field>
             <Field label="Estado">
               <NativeSelect value={form.estado} onChange={(e) => set('estado', e.target.value)}>
-                {STATUSES.map((s) => (
+                {STATUSES.filter((s) => s === form.estado || estadoCombinaComGestao(form.gestao, s)).map((s) => (
                   <option key={s}>{s}</option>
                 ))}
               </NativeSelect>

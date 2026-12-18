@@ -13,7 +13,7 @@ import { useAlterarEstado, useCarros, useUpdateCarroField } from '@/hooks/useOpe
 import { NomeViatura } from '@/components/operacoes/NomeViatura';
 import { nomeCarro } from '@/lib/operacoes/identidadeViatura';
 import { descricaoCombustivel } from '@/lib/operacoes/combustivel';
-import { ESTADOS_EDITAVEIS_VENDA, indisponivelParaOferta, visivelNoStockComercial } from '@/lib/operacoes/stockComercial';
+import { estadosEditaveisVenda, indisponivelParaOferta, visivelNoStockComercial } from '@/lib/operacoes/stockComercial';
 import { precoMinimo, useMargemNegociacao } from '@/lib/operacoes/negociacao';
 
 /**
@@ -236,10 +236,10 @@ function EstadoComercial({ carro }: { carro: Carro }) {
         }}
         className="h-9 rounded-md border border-border bg-background px-2 text-sm text-foreground"
       >
-        {carro.estado && !(ESTADOS_EDITAVEIS_VENDA as readonly string[]).includes(carro.estado) && (
+        {carro.estado && !estadosEditaveisVenda(carro).includes(carro.estado) && (
           <option value={carro.estado} disabled>{carro.estado}</option>
         )}
-        {ESTADOS_EDITAVEIS_VENDA.map((estado) => <option key={estado} value={estado}>{estado}</option>)}
+        {estadosEditaveisVenda(carro).map((estado) => <option key={estado} value={estado}>{estado}</option>)}
       </select>
     </label>
   );

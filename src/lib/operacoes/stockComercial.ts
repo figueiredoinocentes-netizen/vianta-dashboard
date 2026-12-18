@@ -8,6 +8,12 @@ export type GestaoComercial = 'Venda' | 'Aluguer';
  */
 export const ESTADOS_EDITAVEIS_VENDA = ['Para Venda', 'Acordo Verbal'] as const;
 
+/** Estados editáveis no painel Vendas para esta viatura (gestão mista: «Para Venda e Aluguer»). */
+export const estadosEditaveisVenda = (carro: Carro): string[] =>
+  carro.tipo_gestao === 'Venda e Aluguer'
+    ? ['Para Venda e Aluguer', 'Acordo Verbal']
+    : [...ESTADOS_EDITAVEIS_VENDA];
+
 // ⚠️ Repetido em netlify/functions/stock-venda-publico.cjs (site de compra): mudar os dois.
 const ESTADOS_VISIVEIS = [
   'Para Venda',

@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { BADGE_CLASS, STATUSES } from '@/lib/operacoes/constants';
+import { estadoCombinaComGestao } from '@/lib/operacoes/estadoRequisitos';
 import type { Carro } from '@/lib/operacoes/types';
 import { useAlterarEstado, useRefreshOperacoes } from '@/hooks/useOperacoes';
 import { useOps } from './OpsContext';
@@ -129,7 +130,11 @@ export function StatusSelect({ carro }: { carro: Carro }) {
       )}
     >
       {!carro.estado && <option value="">—</option>}
-      {STATUSES.filter((s) => s !== 'Acordo Verbal' || (carro.tipo_gestao !== 'Aluguer' && carro.tipo_gestao !== 'Slot')).map((s) => (
+      {STATUSES.filter(
+        (s) =>
+          (s !== 'Acordo Verbal' || (carro.tipo_gestao !== 'Aluguer' && carro.tipo_gestao !== 'Slot')) &&
+          (s === carro.estado || estadoCombinaComGestao(carro.tipo_gestao, s)),
+      ).map((s) => (
         <option key={s} value={s} className="bg-card text-foreground">
           {s}
         </option>
