@@ -66,7 +66,7 @@ export default function Visao() {
     <div>
       <Cabecalho
         titulo="Fecho da semana"
-        sub="Motoristas TVDE e Turismo e repasses a investidores: tudo o que hoje se faz no Frota360."
+        sub="Confira os dados de TVDE e Turismo e valide os repasses a investidores antes do fecho."
       >
         <SemanaChip />
         <Link
@@ -95,6 +95,24 @@ export default function Visao() {
         />
       </div>
 
+      <div className="mt-4 flex flex-wrap gap-2">
+        {[
+          ['Pagamentos', '/motoristas/pagamentos'],
+          ['Lançamentos', '/motoristas/pedidos'],
+          ['Veículos e vínculos', '/motoristas/viaturas'],
+          ['Rentabilidade', '/motoristas/rentabilidade'],
+          ['Desempenho', '/motoristas/desempenho'],
+          ['Consumos e remunerações', '/rh/remuneracoes'],
+        ].map(([label, to]) => (
+          <Link
+            className="rounded-lg border border-border px-3 py-2 text-sm text-primary hover:bg-primary/10"
+            key={to}
+            to={to}
+          >
+            {label}
+          </Link>
+        ))}
+      </div>
       <div className="mt-5 grid gap-5 lg:grid-cols-3">
         <Caixa titulo="Fecho da semana — passo a passo" className="lg:col-span-2">
           <ol className="space-y-2">

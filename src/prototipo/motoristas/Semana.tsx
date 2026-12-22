@@ -127,6 +127,8 @@ export default function Semana() {
     });
   const total = (fn: (c: Calculo) => number) => soma(rows, (x) => fn(x.c));
   const elegiveis = rows.filter((x) => x.fim === s.fim && x.e === 'Pendente' && !t.fechada && !pendente(x.id));
+  const semComprovativo = rows.filter((x) => x.fim === s.fim && x.e === 'Pago sem comprovativo');
+  const mostrarComprovativos = () => semComprovativo.length > 0 && !t.fechada;
   const lote = elegiveis.filter((x) => sel.includes(x.id));
   const pagar = (ids: number[]) => {
     if (confirm('Simular pagamento de ' + ids.length + ' registo(s)? Não há transferência bancária.')) {
@@ -326,6 +328,11 @@ export default function Semana() {
         }
       >
         <div className={barra}>
+          {mostrarComprovativos() && (
+            <button className={bt} onClick={() => M({ c: atual[0], acao: 'Lote', fim: s.fim })}>
+              Registar comprovativo do lote ({semComprovativo.length})
+            </button>
+          )}
           <button className={bt} onClick={() => B(lote.length ? [] : elegiveis.map((x) => x.id))}>
             {lote.length ? 'Limpar seleção' : 'Selecionar pendentes'}
           </button>
@@ -479,6 +486,28 @@ export default function Semana() {
               ' pedidos por resolver. Financiar cria 4 parcelas sem juros na semana seguinte.'}
         </span>
       </div>
+      {modal?.acao === 'Lote' && (
+        <Janela
+          titulo="Comprovativo de teste do lote"
+          fechar={fechar}
+          acao={(f) => {
+            const referencia = str(f, 'ref');
+            if (!referencia) throw Error('Indique uma referência.');
+            guardar(
+              'Comprovativo ' + referencia + ' · ' + semComprovativo.map((x) => x.c.pessoa.nome).join(', '),
+              () => {
+                for (const x of semComprovativo) t.pagamentos[x.id] = 'Pago';
+              },
+            );
+          }}
+        >
+          <p className="mb-3 text-sm">
+            Confirmar os {semComprovativo.length} pagamentos visíveis ·{' '}
+            {eur(soma(semComprovativo, (x) => x.c.aPagar))}
+          </p>
+          <C nome="ref" titulo="Referência fictícia" obrigatorio />
+        </Janela>
+      )}
       {modal?.acao === 'Editar' && <Editar c={m} fechar={fechar} />}
       {modal?.acao === 'Explicar cálculo' && <ExtratoDialog c={m} onClose={fechar} semana={modal.fim} />}
       {modal?.acao === 'Comprovativo' && (
