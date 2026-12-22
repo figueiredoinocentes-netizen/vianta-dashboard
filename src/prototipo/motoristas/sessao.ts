@@ -19,7 +19,7 @@ import {
 const chave = 'vianta:pr16:v4';
 export const ativos = () => ps.filter((p) => p.estado === 'Ativo' || p.estado === 'Em avaliação');
 export const estado = (c: Calculo) =>
-  t.pagamentos[c.pessoa.id] || (c.aPagar < 0 ? 'Negativo' : c.aPagar ? 'Pendente' : 'Sem movimento');
+  t.pagamentos[c.pessoa.id] || (c.aPagar < 0 || c.compensacao ? 'Negativo' : c.aPagar ? 'Pendente' : 'Sem movimento');
 export const bloqueado = (id: number) =>
   t.fechada ||
   !!t.pagamentos[id] ||
@@ -137,21 +137,23 @@ export function avancar() {
         if (f.pagas >= f.prestacoes && f.modalidade !== 'Contínuo') f.estado = 'Concluído';
       }
       p.reserva = r2((p.reserva || 0) + (p.regras.caixa || 0));
-      if (c.aPagar < 0) {
+      // A decisão liquida o recibo, mas a dívida original continua a ter destino.
+      const divida = c.compensacao || -c.aPagar;
+      if (divida > 0) {
         const modo = t.negativos[p.id];
         if (modo === 'Financiar')
           fs.push({
             id: t.sequencia++,
             pessoaId: p.id,
-            capital: -c.aPagar,
+            capital: divida,
             motivo: 'Défice ' + s.rotulo,
             jurosPct: 0,
             prestacoes: 4,
             pagas: 0,
             estado: 'Ativo',
           });
-        else if (modo === 'Caução') p.caucao = r2(p.caucao + c.aPagar);
-        else if (modo !== 'Fechar a zero') def[p.id] = -c.aPagar;
+        else if (modo === 'Caução') p.caucao = r2(p.caucao - divida);
+        else if (modo !== 'Fechar a zero') def[p.id] = divida;
       }
     }
     for (const rec of [gs, ds]) for (const k of Object.keys(rec)) delete rec[k];

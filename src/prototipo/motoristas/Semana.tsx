@@ -60,7 +60,11 @@ function Editar({ c, fechar }: { c: Calculo; fechar: () => void }) {
         if (!motivo) throw Error('Indique o motivo.');
         guardar(p.nome + ' · ' + motivo + ' · antes ' + eur(c.aPagar), () => {
           const opt = (k: string) => (str(f, k) ? num(f, k) : undefined);
+          const base = str(f, 'baseFiscal');
           t.ajustes[p.id] = {
+            campanhaExcluida: opt('campanha'),
+            aluguerSemSlot: f.has('aluguerSemSlot'),
+            baseFiscal: base === 'bruto' || base === 'liquido' || base === 'plataformas' ? base : undefined,
             combustivel: opt('comb'),
             energia: opt('en'),
             via: opt('via'),
@@ -79,6 +83,12 @@ function Editar({ c, fechar }: { c: Calculo; fechar: () => void }) {
             <p className="sm:col-span-2 text-xs">
               Substituir consumos antes de acréscimos. Deixe em branco para usar importações.
             </p>
+            <C nome="campanha" titulo="Campanha já incluída nos ganhos a excluir da base (€)" tipo="number"
+              max={Math.max(0, c.bruto)} valor={a?.campanhaExcluida} />
+            <C nome="baseFiscal" titulo="Base de IRS e IVA da fatura nesta semana"
+              valor={a?.baseFiscal || ''} opcoes={[[ '', 'Usar contrato'], ['bruto','Bruto das plataformas'],
+                ['liquido','Líquido antes de impostos'], ['plataformas','Base ajustada']]} />
+            {p.tipo === 'Slot' && <C nome="aluguerSemSlot" tipo="check" titulo="Substituir taxa Slot pela renda se houver aluguer nesta semana" valor={a?.aluguerSemSlot} />}
             <C nome="comb" titulo="Combustível €" tipo="number" valor={a?.combustivel} />
             <C nome="en" titulo="Energia €" tipo="number" valor={a?.energia} />
             <C nome="via" titulo="Portagens €" tipo="number" valor={a?.via} />
@@ -112,7 +122,7 @@ export default function Semana() {
         fim: w.fim,
         id: c.pessoa.id,
         decisao: w.decisoes?.[c.pessoa.id],
-        e: w.estados[c.pessoa.id] || (c.aPagar < 0 ? 'Negativo' : c.aPagar ? 'Pendente' : 'Sem movimento'),
+        e: w.estados[c.pessoa.id] || (c.aPagar < 0 || c.compensacao ? 'Negativo' : c.aPagar ? 'Pendente' : 'Sem movimento'),
       })),
     )
     .filter(({ c, e }) => {
@@ -163,7 +173,7 @@ export default function Semana() {
           className={bt}
           onClick={() =>
             excel('pagamentos-teste', [
-              ['Semana', 'Pessoa', 'Tipo', 'Bruto', 'Descontos líquidos', 'Turismo', 'Acertos', 'Líquido', 'Estado'],
+              ['Semana', 'Pessoa', 'Tipo', 'Bruto', 'Descontos líquidos', 'Turismo', 'Acertos', 'Compensação', 'Destino do défice', 'Líquido', 'Estado'],
               ...rows.map(({ fim, c, e }) => [
                 fim,
                 c.pessoa.nome,
@@ -172,6 +182,8 @@ export default function Semana() {
                 r2(c.bruto - c.tvdeLiquido),
                 c.turismoTotal,
                 c.lancamentosTotal,
+                c.compensacao || 0,
+                c.destinoDefice || '',
                 c.aPagar,
                 e,
               ]),
@@ -390,6 +402,7 @@ export default function Semana() {
                         }
                       >
                         {eur(v)}
+                        {i === 4 && !!c.compensacao && <small className="block">Compensação +{eur(c.compensacao)}</small>}
                       </Td>
                     ),
                   )}
@@ -411,7 +424,7 @@ export default function Semana() {
                         <option value="">Decidir</option>
                         <option>Transitar</option>
                         <option>Financiar</option>
-                        <option disabled={p.caucao < -c.aPagar}>Caução</option>
+                        <option disabled={p.caucao < (c.compensacao || -c.aPagar)}>Caução</option>
                         <option>Fechar a zero</option>
                       </select>
                     )}

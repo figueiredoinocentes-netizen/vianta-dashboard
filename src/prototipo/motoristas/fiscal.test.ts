@@ -16,6 +16,7 @@ describe('Liquidação semanal de contratos TVDE', () => {
   afterEach(() => {
     delete GANHOS[id];
     delete teste.ajustes[id];
+    delete teste.negativos[id];
   });
   it('isenta a taxa fixa e respetivo IVA sem ganhos, mesmo com bónus manual', () => {
     teste.ajustes[id] = { bonus: 12, desconto: 0, motivo: 'Teste', tributavel: false };
@@ -33,8 +34,35 @@ describe('Liquidação semanal de contratos TVDE', () => {
     expect(simular(100, { baseFiscal: 'bruto', ivaFaturaPct: 6, irsPct: 25 }).aPagar).toBe(61);
     expect(simular(5, { baseFiscal: 'liquido', ivaFaturaPct: 6, irsPct: 25 }).aPagar).toBe(-15);
   });
-  it('arredonda meio cêntimo de IVA para o par nos dois sentidos', () => {
+  it('arredonda a percentagem em euros, sem forçar todos os empates para o par', () => {
     expect(simular(100.75, { ivaPct: 6 }).aPagar).toBe(74.71);
-    expect(simular(100.25, { ivaPct: 6 }).aPagar).toBe(74.23);
+    expect(simular(690.75, { ivaPct: 6 }).aPagar).toBe(629.30);
+    expect(simular(321.75, { ivaPct: 6 }).aPagar).toBe(282.45);
+    expect(simular(589.54, { irsPct: 25, baseFiscal: 'bruto' }).aPagar).toBe(422.16);
+  });
+  it('exclui da base a campanha já paga e aplica a base fiscal só na semana escolhida', () => {
+    teste.ajustes[id] = { bonus: 0, desconto: 0, motivo: 'Contrato semanal', tributavel: false,
+      baseFiscal: 'bruto', campanhaExcluida: 10 };
+    const c = simular(100, { taxaAdmin: { modo: 'pct', valor: 10 }, ivaPct: 6, ivaFaturaPct: 6, baseFiscal: 'liquido' });
+    expect(c.base).toBe(90);
+    expect(c.bruto).toBe(100);
+    expect(c.aPagar).toBe(91.60);
+  });
+  it('só substitui a taxa Slot quando a semana tem renda e a opção está ativa', () => {
+    teste.ajustes[id] = { bonus: 0, desconto: 0, motivo: 'Aluguer', tributavel: false, aluguerSemSlot: true };
+    expect(simular(100, {}).aPagar).toBe(80);
+    teste.vinculos.push({ ...teste.vinculos[0], inicio: '2020-01-01', fim: '', pessoaId: id, renda: 40 });
+    try {
+      expect(simular(100, {}).aPagar).toBe(60);
+      teste.ajustes[id].aluguerSemSlot = false;
+      expect(simular(100, {}).aPagar).toBe(40);
+    } finally {
+      teste.vinculos.pop();
+    }
+  });
+  it('mantém a dívida até à decisão e separa a compensação do saldo a pagar', () => {
+    expect(simular(5, {}).aPagar).toBe(-15);
+    teste.negativos[id] = 'Transitar';
+    expect(simular(5, {})).toMatchObject({ aPagar: 0, compensacao: 15, destinoDefice: 'Transitar' });
   });
 });

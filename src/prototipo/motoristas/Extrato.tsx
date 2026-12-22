@@ -101,6 +101,9 @@ export function ExtratoCorpo({ c }: { c: Calculo }) {
           ))}
         </div>
       )}
+      {!!c.compensacao && (
+        <Linha rotulo="Compensação de saldo negativo" valor={c.compensacao} nota={c.destinoDefice} sinal="+" />
+      )}
       <div
         className={cn(
           'flex items-center justify-between rounded-lg px-3 py-3 text-base font-bold',
@@ -147,7 +150,7 @@ export function ExtratoDialog({
               </li>
               <li>
                 4. Líquido · {eur(c.bruto + c.turismoTotal)} − {eur(c.bruto - c.tvdeLiquido)} + (
-                {eur(c.lancamentosTotal)}) = {eur(c.aPagar)}
+                {eur(c.lancamentosTotal)}){c.compensacao ? " + " + eur(c.compensacao) : ""} = {eur(c.aPagar)}
               </li>
             </ol>
             <ExtratoCorpo c={c} />
