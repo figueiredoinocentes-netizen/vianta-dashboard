@@ -31,6 +31,8 @@ import MRegras from "./prototipo/motoristas/Regras";
 import { Inicio as PInicio, Acessos as PAcessos, Organograma as POrganograma, Colaboradores as PColaboradores, PorConstruir as PPorConstruir } from "./prototipo/Modulos";
 import MVisao from "./prototipo/motoristas/Visao";
 import MPessoas from "./prototipo/motoristas/Pessoas";
+import ViaturasTeste from './prototipo/motoristas/Fichas'
+import {Rentabilidade,Desempenho,EquipaTeste} from './prototipo/motoristas/Relatorios'
 import MSemana from "./prototipo/motoristas/Semana";
 import MImportacoes from "./prototipo/motoristas/Importacoes";
 import MLancamentos from "./prototipo/motoristas/Lancamentos";
@@ -73,6 +75,10 @@ const App = () => (
           <Route element={<PrototipoSolto />}>
             <Route path="/inicio" element={<PInicio />} />
             <Route path="/portal-motorista" element={<MPortal />} />
+            <Route path="/motoristas/viaturas" element={<ViaturasTeste/>}/>
+            <Route path="/motoristas/rentabilidade" element={<Rentabilidade/>}/>
+            <Route path="/motoristas/desempenho" element={<Desempenho/>}/>
+            <Route path="/rh/remuneracoes" element={<EquipaTeste/>}/>
             <Route path="/motoristas/semana" element={<MVisao />} />
             <Route path="/motoristas/pagamentos" element={<MSemana />} />
             <Route path="/motoristas/importacoes" element={<MImportacoes />} />

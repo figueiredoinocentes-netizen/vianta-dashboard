@@ -9,7 +9,10 @@ export default function Proprietarios() {
 
   return (
     <div>
-      <Cabecalho titulo="Repasses a investidores" sub="Repasse semanal do aluguer das viaturas que não são da Vianta, menos a comissão de gestão.">
+      <Cabecalho
+        titulo="Repasses a investidores"
+        sub="Repasse semanal do aluguer das viaturas que não são da Vianta, menos a comissão de gestão."
+      >
         <SemanaChip />
       </Cabecalho>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
@@ -18,23 +21,35 @@ export default function Proprietarios() {
         <Kpi rotulo="Comissão Vianta" valor={eur(comissao)} tom="bom" />
       </div>
       {rep.map(({ p, r }) => (
-        <Caixa key={p.id} className="mt-5" titulo={`${p.nome} · comissão ${p.comissaoVianta}%`} acao={<span className="text-sm font-semibold">{eur(r.total)}</span>}>
-          <Tabela cab={['Viatura', 'Motorista', 'Aluguer cobrado', 'Comissão', 'Repasse']} alinharDireita={[2, 3, 4]}>
+        <Caixa
+          key={p.id}
+          className="mt-5"
+          titulo={`${p.nome} · comissão ${p.comissaoVianta}%`}
+          acao={<span className="text-sm font-semibold">{eur(r.total)}</span>}
+        >
+          <Tabela
+            cab={['Viatura', 'Motorista', 'Aluguer cobrado', 'Comissão', 'IVA adicionado', 'Repasse']}
+            alinharDireita={[2, 3, 4]}
+          >
             {r.viaturas.map((v) => (
-              <tr key={v.viatura}>
+              <tr key={v.id}>
                 <Td>{v.viatura}</Td>
-                <Td>{v.motorista}</Td>
+                <Td>
+                  {v.motorista} · gerou {eur(v.bruto)} {v.bloqueado ? '· Proteção ativa' : ''}
+                </Td>
                 <Td direita>{eur(v.aluguer)}</Td>
                 <Td direita>{eur(v.comissao)}</Td>
-                <Td direita className="font-semibold">{eur(v.repasse)}</Td>
+                <Td direita>{eur(v.iva)}</Td>
+                <Td direita className="font-semibold">
+                  {eur(v.repasse)}
+                </Td>
               </tr>
             ))}
           </Tabela>
         </Caixa>
       ))}
       <NotaPlano>
-        Por decidir: descontar ao proprietário manutenções/seguros da viatura, semanas sem motorista (viatura parada), e se o repasse é semanal ou mensal.
-        Liga à área Investidores (Operações) e à comissão de venda que já existe no dashboard.
+        O total inclui os lançamentos e ajustes do proprietário. Consulte o extrato em Pagamentos.
       </NotaPlano>
     </div>
   );

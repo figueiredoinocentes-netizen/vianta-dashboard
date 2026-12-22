@@ -3,15 +3,14 @@ import { Link, Outlet } from 'react-router-dom';
 import { FlaskConical } from 'lucide-react';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { cn } from '@/lib/utils';
-import { SEMANA } from './dados';
+import {reiniciar,useSessao} from './sessao';import { SEMANA } from './dados';
 
-export function BannerPrototipo() {
+export function BannerPrototipo() {useSessao();
   return (
     <div className="mb-5 flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
       <FlaskConical className="mt-0.5 h-4 w-4 shrink-0" />
       <div>
-        <b>Protótipo para validação.</b> Dados fictícios, nada é gravado. Serve para confirmar que todas as funcionalidades
-        do Frota360 de que precisamos estão cobertas antes de implementar.{' '}
+        <b>Protótipo para validação.</b> Motoristas · use apenas dados fictícios. Alterações neste separador, sem transferências ou envios. <button className="underline" onClick={reiniciar}>Repor simulação</button> ·{' '}
         <Link to="/rh/cobertura" className="underline">Ver cobertura</Link>
       </div>
     </div>
