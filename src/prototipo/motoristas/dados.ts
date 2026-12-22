@@ -26,6 +26,8 @@ export interface Regras {
   ivaPct: number;
   /** Retenção de IRS (%), 0 = não retém. Regra a confirmar com a contabilidade. */
   irsPct: number;
+  ivaFaturaPct?: number;
+  baseFiscal?: 'bruto' | 'liquido' | 'plataformas';
   /** Acréscimo sobre combustível e energia dos cartões (%). */
   acrescimoCartoes: number;
 }
@@ -865,6 +867,15 @@ const movimentos = (id: number) =>
 const acertos = (id: number) => soma(movimentos(id), (l) => l.valor);
 export const planos = (id: number) =>
   FINANCIAMENTOS.filter((f) => f.pessoaId === id && f.estado === 'Ativo' && (!f.inicio || f.inicio <= SEMANA.fim));
+// IVA das plataformas: em meio cêntimo, escolher o cêntimo par.
+// Cêntimos × pontos base evita que a representação binária decida o empate.
+function ivaPlataformas(base: number, pct: number) {
+  const produto = Math.round(base * 100) * Math.round(pct * 100);
+  const centimos = Math.floor(produto / 10000);
+  const resto = produto % 10000;
+  return (centimos + Number(resto > 5000 || (resto === 5000 && centimos % 2 === 1))) / 100;
+}
+
 export function calcular(p: Pessoa): Calculo {
   const ganhos: Passo[] = [],
     descontos: Passo[] = [];
@@ -917,15 +928,14 @@ export function calcular(p: Pessoa): Calculo {
       eur(g?.portagensPlataforma);
     const taxa = R.taxaAdmin.modo === 'pct' ? r2((base * R.taxaAdmin.valor) / 100) : R.taxaAdmin.valor;
     const cobrar = !R.mensal || SEMANA.inicio.slice(0, 7) !== dia(SEMANA.inicio, -7).slice(0, 7);
-    if (cobrar) {
+    if (cobrar && (p.tipo !== 'Slot' || bruto > 0)) {
       add(descontos, 'Taxa admin', taxa, R.taxaAdmin.modo === 'pct' ? R.taxaAdmin.valor + '% · ' + nota : 'Fixa');
       const iva = R.ivaTaxa ?? (R.ivaSobreTaxa ? 23 : 0);
       add(descontos, 'IVA sobre taxa ' + iva + '%', (taxa * iva) / 100);
     }
     for (const v of teste.vinculos.filter((v) => v.pessoaId === p.id))
       add(descontos, 'Aluguer · ' + v.carro, renda(v), dias(v) + ' dias de ' + eur(v.renda) + '/semana');
-    add(descontos, 'IVA plataformas ' + R.ivaPct + '%', (base * R.ivaPct) / 100, nota);
-    add(descontos, 'Retenção IRS ' + R.irsPct + '%', (base * R.irsPct) / 100, nota);
+    add(descontos, 'IVA plataformas ' + R.ivaPct + '%', ivaPlataformas(base, R.ivaPct), nota);
     const fator = 1 + R.acrescimoCartoes / 100;
     for (const [nome, valor] of [
       ['Combustível', (a?.combustivel ?? (d?.combustivel || 0) + consumo(p.id, 'Combustível')) * fator],
@@ -963,7 +973,6 @@ export function calcular(p: Pessoa): Calculo {
       'Prestação ' + (f.pagas + 1) + '/' + (f.modalidade === 'Contínuo' ? '∞' : f.prestacoes) + ' · ' + f.motivo,
       prestacao(f),
     );
-  const tvdeLiquido = r2(bruto - soma(descontos, (x) => x.valor));
   const turismo = TURISMO.filter((t) => t.pessoaId === p.id),
     turismoTotal = soma(turismo, (t) => t.payout);
   const lancamentos = [...movimentos(p.id)];
@@ -984,6 +993,18 @@ export function calcular(p: Pessoa): Calculo {
           data: SEMANA.fim,
         });
   const lancamentosTotal = soma(lancamentos, (l) => l.valor);
+  if (!dono && p.linhas.includes('TVDE')) {
+    // Ambos os encargos usam a mesma base, antes de aplicar qualquer um deles.
+    const liquido = Math.max(0, r2(bruto - soma(descontos, (x) => x.valor) + lancamentosTotal));
+    const modo = R.baseFiscal ?? 'plataformas';
+    const fiscal = modo === 'bruto' ? bruto : modo === 'liquido' ? liquido : base;
+    const nota = (modo === 'bruto' ? 'Bruto' : modo === 'liquido' ? 'Líquido antes de impostos' : 'Base ajustada') + ' · ' + eur(fiscal);
+    add(descontos, 'Retenção IRS ' + R.irsPct + '%', (fiscal * R.irsPct) / 100, nota);
+    // Crédito da empresa, sem inflacionar os ganhos das plataformas.
+    if (R.ivaFaturaPct)
+      add(descontos, 'Crédito IVA fatura ' + R.ivaFaturaPct + '%', -(fiscal * R.ivaFaturaPct) / 100, nota);
+  }
+  const tvdeLiquido = r2(bruto - soma(descontos, (x) => x.valor));
   return {
     pessoa: p,
     juros: soma(planos(p.id), (f) => prestacao(f) - prestacao({ ...f, jurosPct: 0 })),

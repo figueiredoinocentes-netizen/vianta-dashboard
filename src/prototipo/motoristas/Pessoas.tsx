@@ -89,6 +89,8 @@ function Ficha({ p }: { p: Pessoa }) {
           <Campo r="Aluguer semanal" v={R.aluguer ? eur(R.aluguer) : '—'} />
           <Campo r="Caução" v={p.caucao ? eur(p.caucao) : '—'} />
           <Campo r="IVA descontado" v={R.ivaPct ? `${R.ivaPct}%` : '—'} />
+          <Campo r="IVA da fatura" v={R.ivaFaturaPct ? '+' + R.ivaFaturaPct + '%' : '—'} />
+          <Campo r="Base de IRS e IVA da fatura" v={R.baseFiscal === 'liquido' ? 'Líquido' : R.baseFiscal === 'bruto' ? 'Bruto' : 'Base ajustada'} />
           <Campo r="Retenção IRS" v={R.irsPct ? `${R.irsPct}%` : '—'} />
           <Campo r="Acréscimo cartões" v={R.acrescimoCartoes ? `${R.acrescimoCartoes}%` : '—'} />
         </div>

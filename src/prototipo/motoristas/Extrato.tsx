@@ -59,7 +59,7 @@ export function ExtratoCorpo({ c }: { c: Calculo }) {
               rotulo={d.rotulo}
               valor={d.valor}
               nota={d.nota}
-              sinal="−"
+              sinal={d.valor < 0 ? "+" : "−"}
             />
           ))}
           <Linha
@@ -143,7 +143,7 @@ export function ExtratoDialog({
               </li>
               <li>2. Ganhos e Turismo · {eur(c.bruto + c.turismoTotal)}</li>
               <li>
-                3. Despesas · {eur(c.bruto - c.tvdeLiquido)} · Acertos {eur(c.lancamentosTotal)}
+                3. Descontos líquidos · {eur(c.bruto - c.tvdeLiquido)} · Acertos {eur(c.lancamentosTotal)}
               </li>
               <li>
                 4. Líquido · {eur(c.bruto + c.turismoTotal)} − {eur(c.bruto - c.tvdeLiquido)} + (

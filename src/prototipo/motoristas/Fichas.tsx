@@ -29,6 +29,7 @@ export function EditarPessoa({ p, fechar }: { p?: Pessoa; fechar: () => void }) 
   const campos = {
     ivaPct: ['IVA das plataformas %', pad.iva],
     irsPct: ['Retenção IRS %', pad.irs],
+    ivaFaturaPct: ['IVA da fatura pago pela empresa %', 0],
     ivaTaxa: ['IVA sobre taxa %', r?.ivaSobreTaxa ? 23 : pad.ivaTaxa],
     acrescimoCartoes: ['Acréscimo PRIO %', pad.cartoes],
     seguro: ['Seguro €', 0],
@@ -78,6 +79,7 @@ export function EditarPessoa({ p, fechar }: { p?: Pessoa; fechar: () => void }) 
         ivaSobreTaxa: num(f, 'ivaTaxa') > 0,
         ...Object.fromEntries(Object.keys(campos).map((k) => [k, num(f, k)])),
         taxaAdmin: { modo: str(f, 'modo') === 'Percentagem' ? 'pct' : 'fixa', valor: num(f, 'taxa') },
+        baseFiscal: str(f, 'baseFiscal') === 'bruto' ? 'bruto' : str(f, 'baseFiscal') === 'liquido' ? 'liquido' : 'plataformas',
         mensal: f.has('mensal'),
         incluiGorjetas: f.has('gorjetas'),
         incluiPortagens: f.has('portagens'),
@@ -176,6 +178,10 @@ export function EditarPessoa({ p, fechar }: { p?: Pessoa; fechar: () => void }) 
                   tipo="number"
                   valor={r?.taxaAdmin.valor ?? (tipo === 'Slot' ? pad.taxa : 0)}
                 />
+                <C nome="baseFiscal" titulo="Base de IRS e IVA da fatura"
+                  valor={r ? r.baseFiscal ?? 'plataformas' : 'liquido'}
+                  opcoes={[['liquido', 'Líquido após despesas e acertos, antes de IRS e IVA da fatura'],
+                    ['bruto', 'Bruto das plataformas'], ['plataformas', 'Base ajustada das plataformas']]} />
                 {Object.entries(campos).map(([k, [v, d]]) => (
                   <C
                     key={k}

@@ -163,7 +163,7 @@ export default function Semana() {
           className={bt}
           onClick={() =>
             excel('pagamentos-teste', [
-              ['Semana', 'Pessoa', 'Tipo', 'Bruto', 'Descontos', 'Turismo', 'Acertos', 'Líquido', 'Estado'],
+              ['Semana', 'Pessoa', 'Tipo', 'Bruto', 'Descontos líquidos', 'Turismo', 'Acertos', 'Líquido', 'Estado'],
               ...rows.map(({ fim, c, e }) => [
                 fim,
                 c.pessoa.nome,
@@ -238,6 +238,7 @@ export default function Semana() {
             eur(total((c) => (c.pessoa.tipo === 'Slot' ? rubrica(c, 'IVA') : 0))) +
             ' · Aluguer ' +
             eur(total((c) => (c.pessoa.tipo === 'Aluguer' ? rubrica(c, 'IVA') : 0))) +
+            ' · IVA fatura a motoristas ' + eur(-resumo('Crédito IVA fatura')) +
             ' · Adicionado a proprietários ' +
             eur(
               total((c) =>
@@ -350,7 +351,7 @@ export default function Semana() {
           </button>
         </div>
         <Tabela
-          cab={['', 'Pessoa', 'Ganhos', 'Descontos', 'Turismo', 'Acertos', 'Líquido', 'Estado', 'Ações']}
+          cab={['', 'Pessoa', 'Ganhos', 'Descontos líquidos', 'Turismo', 'Acertos', 'Líquido', 'Estado', 'Ações']}
           alinharDireita={[2, 3, 4, 5, 6]}
         >
           {rows.map(({ c, id, fim, e, decisao }) => {
