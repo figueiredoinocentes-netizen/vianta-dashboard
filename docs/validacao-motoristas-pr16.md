@@ -16,7 +16,7 @@ Utilizar apenas dados fictícios. Abrir [Fecho da semana](https://deploy-preview
 
 - Não há envio bancário, comunicação externa nem sincronização com dados reais neste fluxo. O CSV é uma prévia do lote, sem IBAN. Os anexos de teste guardam apenas a referência ou o nome do ficheiro.
 - O IVA sobre a taxa de Slot começa em zero no exemplo e é independente do IVA das plataformas. Confirmar condições, exclusões, IVA dos proprietários, IRS, base do recibo verde e arredondamentos antes da utilização operacional.
-- Financiar um saldo negativo cria quatro prestações sem juros no exemplo. O adiantamento recuperável usa um prazo definido. Validar a recuperação quando o saldo disponível for insuficiente.
+- O plano normal reparte todo o défice por quatro prestações sem juros. Para reproduzir planos históricos de duas ou três prestações fixas, selecionar a opção correspondente. Se sobrar algum cêntimo, o plano passa a «Saldo a conferir» e não há cobrança adicional automática. O adiantamento recuperável usa um prazo definido. Validar a recuperação quando o saldo disponível for insuficiente.
 - Confirmar com a equipa regras de comissão, bónus, períodos sem motorista, custos a cargo de proprietários e divisão de receitas em trocas de carro. A rentabilidade reparte ganhos e taxas pelos dias associados.
 - A classificação de cobertura descreve o âmbito previsto. Antes de usar dados reais são necessárias autenticação, autorização no servidor, persistência partilhada e validação em paralelo com o Frota360.
 
@@ -31,6 +31,9 @@ Em Clientes motoristas, editar o contrato TVDE e confirmar a base de IRS e IVA d
 - Testar um Slot sem ganhos de plataforma e com um crédito manual. O crédito mantém-se integralmente, sem taxa fixa nem IVA da taxa.
 - Com ganhos de 130 €, taxa fixa de 20 €, desconto manual de 10 € e sem outras despesas, selecionar o líquido. Sobre 100 €, a retenção de 11,5% deduz 11,50 € e o IVA da fatura de 23% adiciona 23 €. O recibo deve indicar 111,50 €.
 - Mudar a base para bruto e verificar se os dois encargos passam a usar 130 €. O IVA da fatura é um crédito nos descontos líquidos e não altera as receitas de plataforma.
-- No IVA das plataformas, confirmar o arredondamento para o cêntimo par em empates exatos com mais semanas antes de adotar a regra em produção.
+- O IVA das plataformas, o IVA da fatura e o IRS usam o valor percentual em euros com duas casas (toFixed). Os extratos de referência têm empates que arredondam em sentidos diferentes. Confirmar o critério com a contabilidade antes de produção.
+- Em Pagamentos → Editar, indicar apenas a parte da campanha já incluída nos ganhos que o contrato exclui da base ajustada. Manter a zero quando a campanha entra na base.
+- Se o contrato da semana diferir da ficha atual, selecionar a base fiscal semanal e, quando aplicável, substituir a taxa Slot pela renda. A substituição exige uma renda positiva. Registar o motivo. As opções semanais expiram na passagem à semana seguinte.
+- Antes de resolver um saldo negativo, conferir a dívida. Após a decisão, verificar a compensação no recibo e o líquido a zero. Só a opção Transitar deve lançar o défice diretamente na semana seguinte.
 
 A validação do simulador não substitui a confirmação das condições de cada contrato. Usar apenas dados fictícios na pré-visualização.
