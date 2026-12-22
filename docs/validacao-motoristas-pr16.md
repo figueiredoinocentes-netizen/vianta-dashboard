@@ -23,3 +23,14 @@ Utilizar apenas dados fictícios. Abrir [Fecho da semana](https://deploy-preview
 ## Verificação técnica
 
 Executar npm ci, npx tsc -p tsconfig.app.json, npm test -- src/prototipo e npm run build com o ambiente de desenvolvimento configurado. O ramo é prototipo/gestao-motoristas. Manter o PR 16 em rascunho.
+
+## Conferência fiscal com dados fictícios
+
+Em Clientes motoristas, editar o contrato TVDE e confirmar a base de IRS e IVA da fatura. Os contratos antigos sem seleção mantêm a base ajustada das plataformas. Nos novos, confirmar se se aplica o líquido após despesas e acertos ou o bruto antes de guardar. O IVA da fatura fica a zero até ser configurado.
+
+- Testar um Slot sem ganhos de plataforma e com um crédito manual. O crédito mantém-se integralmente, sem taxa fixa nem IVA da taxa.
+- Com ganhos de 130 €, taxa fixa de 20 €, desconto manual de 10 € e sem outras despesas, selecionar o líquido. Sobre 100 €, a retenção de 11,5% deduz 11,50 € e o IVA da fatura de 23% adiciona 23 €. O recibo deve indicar 111,50 €.
+- Mudar a base para bruto e verificar se os dois encargos passam a usar 130 €. O IVA da fatura é um crédito nos descontos líquidos e não altera as receitas de plataforma.
+- No IVA das plataformas, confirmar o arredondamento para o cêntimo par em empates exatos com mais semanas antes de adotar a regra em produção.
+
+A validação do simulador não substitui a confirmação das condições de cada contrato. Usar apenas dados fictícios na pré-visualização.
