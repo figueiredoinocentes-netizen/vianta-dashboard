@@ -448,6 +448,7 @@ export const LANCAMENTOS: Lancamento[] = [
 export const DEFICE_ANTERIOR: Record<number, number> = { 4: 112.44, 10: 0 };
 
 export interface Financiamento {
+  parcelaFixa?: number;
   inicio?: string;
   metodo?: string;
   modalidade?: string;
@@ -458,7 +459,7 @@ export interface Financiamento {
   jurosPct: number;
   prestacoes: number;
   pagas: number;
-  estado: 'Ativo' | 'Concluído' | 'Pedido' | 'Cancelado';
+  estado: 'Ativo' | 'Concluído' | 'Pedido' | 'Cancelado' | 'Saldo a conferir';
 }
 export const FINANCIAMENTOS: Financiamento[] = [
   {
@@ -785,9 +786,17 @@ export const totalFin = (f: Financiamento) =>
         ? (1 + f.jurosPct / 100) ** f.prestacoes
         : 1 + (f.jurosPct / 100) * (f.metodo === 'Simples' ? f.prestacoes : 1)),
   );
+export const porLiquidar = (f: Financiamento) => {
+  const pago = f.parcelaFixa === undefined
+    ? r2((totalFin(f) * f.pagas) / f.prestacoes)
+    : r2(f.parcelaFixa * f.pagas);
+  return Math.max(0, r2(totalFin(f) - pago));
+};
 export const prestacao = (f: Financiamento) =>
   f.modalidade === 'Contínuo'
     ? f.capital
+    : f.parcelaFixa !== undefined
+    ? f.pagas >= f.prestacoes ? 0 : Math.min(f.parcelaFixa, porLiquidar(f))
     : r2((totalFin(f) * (f.pagas + 1)) / f.prestacoes) - r2((totalFin(f) * f.pagas) / f.prestacoes);
 export function repartir(valor: number, pesos: number[]) {
   if (!pesos.length || pesos.some((p) => !(p > 0))) throw Error('Indique as partes a distribuir.');

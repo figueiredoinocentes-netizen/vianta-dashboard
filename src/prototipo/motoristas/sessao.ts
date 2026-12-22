@@ -11,6 +11,7 @@ import {
   DEFICE_ANTERIOR as def,
   calcular,
   planos,
+  porLiquidar,
   dia,
   Calculo,
   r2,
@@ -134,25 +135,28 @@ export function avancar() {
       const p = c.pessoa;
       for (const f of planos(p.id)) {
         f.pagas++;
-        if (f.pagas >= f.prestacoes && f.modalidade !== 'Contínuo') f.estado = 'Concluído';
+        if (f.pagas >= f.prestacoes && f.modalidade !== 'Contínuo')
+          f.estado = porLiquidar(f) > 0 ? 'Saldo a conferir' : 'Concluído';
       }
       p.reserva = r2((p.reserva || 0) + (p.regras.caixa || 0));
       // A decisão liquida o recibo, mas a dívida original continua a ter destino.
       const divida = c.compensacao || -c.aPagar;
       if (divida > 0) {
         const modo = t.negativos[p.id];
-        if (modo === 'Financiar')
+        const fixas = modo === 'Financiar em 2' ? 2 : modo === 'Financiar em 3' ? 3 : 0;
+        if (modo === 'Financiar' || fixas) {
           fs.push({
             id: t.sequencia++,
             pessoaId: p.id,
             capital: divida,
             motivo: 'Défice ' + s.rotulo,
             jurosPct: 0,
-            prestacoes: 4,
+            prestacoes: fixas || 4,
+            parcelaFixa: fixas ? Number((divida / fixas).toFixed(2)) : undefined,
             pagas: 0,
             estado: 'Ativo',
           });
-        else if (modo === 'Caução') p.caucao = r2(p.caucao - divida);
+        } else if (modo === 'Caução') p.caucao = r2(p.caucao - divida);
         else if (modo !== 'Fechar a zero') def[p.id] = divida;
       }
     }

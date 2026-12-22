@@ -66,3 +66,14 @@ describe('Liquidação semanal de contratos TVDE', () => {
     expect(simular(5, {})).toMatchObject({ aPagar: 0, compensacao: 15, destinoDefice: 'Transitar' });
   });
 });
+
+describe('Prestações fixas de défice', () => {
+  it('assinala o cêntimo em falta e limita a última cobrança ao saldo', async () => {
+    const { prestacao, porLiquidar } = await import('./dados');
+    const plano = { id: 58, pessoaId: 99, motivo: 'Teste', capital: 100, jurosPct: 0,
+      prestacoes: 3, pagas: 3, parcelaFixa: 33.33, estado: 'Saldo a conferir' as const };
+    expect(porLiquidar(plano)).toBe(0.01);
+    expect(prestacao(plano)).toBe(0);
+    expect(prestacao({ ...plano, pagas: 2, parcelaFixa: 33.34 })).toBe(33.32);
+  });
+});

@@ -12,8 +12,8 @@ import {
   Financiamento,
   prestacao,
   totalFin,
+  porLiquidar,
   repartir,
-  r2,
   soma,
   pessoa,
   dia,
@@ -404,7 +404,7 @@ export default function Lancamentos() {
               </Td>
               <Td>{f.modalidade === 'Contínuo' ? '—' : eur(totalFin(f))}</Td>
               <Td>
-                {f.modalidade === 'Contínuo' ? '—' : eur(totalFin(f) - r2((totalFin(f) * f.pagas) / f.prestacoes))}
+                {f.modalidade === 'Contínuo' ? '—' : eur(porLiquidar(f))}
               </Td>
               <Td>{f.estado}</Td>
               <Td>

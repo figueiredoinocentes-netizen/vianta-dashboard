@@ -423,7 +423,9 @@ export default function Semana() {
                       >
                         <option value="">Decidir</option>
                         <option>Transitar</option>
-                        <option>Financiar</option>
+                        <option value="Financiar">Financiar em 4</option>
+                        <option value="Financiar em 2">Financiar em 2 · fixas</option>
+                        <option value="Financiar em 3">Financiar em 3 · fixas</option>
                         <option disabled={p.caucao < (c.compensacao || -c.aPagar)}>Caução</option>
                         <option>Fechar a zero</option>
                       </select>
@@ -497,7 +499,7 @@ export default function Semana() {
               porAssociar +
               ' associações e ' +
               pedidos +
-              ' pedidos por resolver. Financiar cria 4 parcelas sem juros na semana seguinte.'}
+              ' pedidos por resolver. O financiamento começa na semana seguinte, sem juros. Nas parcelas fixas, conferir o saldo final em Lançamentos.'}
         </span>
       </div>
       {modal?.acao === 'Lote' && (
