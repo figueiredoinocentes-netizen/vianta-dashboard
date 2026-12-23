@@ -672,6 +672,7 @@ export interface Equipa {
   bonus: number;
 }
 export interface Consumo {
+  descricao?: string;
   fonte: string;
   valor: number;
   data: string;

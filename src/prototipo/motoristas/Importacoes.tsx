@@ -11,7 +11,8 @@ import {
   r2,
   pessoa,
 } from './dados';
-import { useSessao, ativos, guardar, bloqueado } from './sessao';
+import { cabViaVerde, lerViaVerde } from './viaVerde';
+import { useSessao, ativos, guardar, bloqueado, arquivos } from './sessao';
 import { Cabecalho, Tabela, Td, Caixa, SemanaChip } from './ui';
 import { Campo as C, Janela, bt, barra, principal, grelha, estilo, num, str } from './Controlos';
 const fontes = ['Uber', 'Bolt', 'Pop', 'Combustível', 'Energia', 'Portagens', 'Receita', 'Despesa'];
@@ -40,7 +41,26 @@ export async function excel(nome: string, linhas: (string | number)[][]) {
 export function Importar() {
   const [msg, M] = useState(''),
     [busy, B] = useState(false);
+  const [aviso, setAviso] = useState<{ semana: string; nome: string; filas: string[][] } | null>(null);
+  function confirmarViaVerde() {
+    if (!aviso) return;
+    try {
+      if (aviso.semana !== s.fim || t.fechada) throw Error('A semana mudou ou já foi fechada.');
+      const linhas = lerViaVerde(aviso.filas, {
+        fim: s.fim, vinculos: t.vinculos, equipa: t.equipa,
+        permiteMotorista: id => ativos().some(p => p.id === id && p.tipo !== 'Proprietário' && p.linhas.includes('TVDE')) && !bloqueado(id),
+      });
+      const refs = new Set([...t.consumos.map(c => c.referencia), ...arquivos.flatMap(a => a.referenciasViaVerde ?? [])]);
+      if (linhas.some(l => refs.has(l.referencia))) throw Error('O aviso contém movimentos já importados. Nenhuma linha adicionada.');
+      guardar('Via Verde · ' + aviso.nome + ' · ' + s.rotulo, () => t.consumos.push(...linhas));
+      M(linhas.length + ' movimentos Via Verde importados. ' + linhas.filter(l => !l.destino).length + ' por associar.');
+    } catch (e) {
+      M(e.message);
+    }
+    setAviso(null);
+  }
   async function ler(file: File) {
+    const semana = s.fim;
     B(true);
     M('');
     try {
@@ -49,6 +69,13 @@ export function Importar() {
       const wb = new Workbook();
       await wb.xlsx.load(await file.arrayBuffer());
       const ws = wb.worksheets[0];
+      if (ws && cabViaVerde.every((v, i) => ws.getRow(1).getCell(i + 1).text.trim() === v)) {
+        if (ws.rowCount < 2 || ws.rowCount > 10001) throw Error('O aviso deve conter entre 1 e 10 000 movimentos.');
+        const filas = Array.from({ length: ws.rowCount - 1 }, (_, i) =>
+          cabViaVerde.map((_, j) => ws.getRow(i + 2).getCell(j + 1).text));
+        setAviso({ semana, nome: file.name, filas });
+        return;
+      }
       if (
         !ws ||
         ws.rowCount < 2 ||
@@ -134,7 +161,7 @@ export function Importar() {
           className="sr-only"
           type="file"
           accept=".xlsx"
-          disabled={busy || t.fechada}
+          disabled={busy || !!aviso || t.fechada}
           onChange={(e) => {
             const f = e.target.files?.[0];
             if (f) ler(f);
@@ -142,6 +169,11 @@ export function Importar() {
           }}
         />
       </label>
+      {aviso && <div className="text-sm" role="group" aria-label="Confirmar aviso Via Verde">
+        <p>{aviso.nome} · {aviso.filas.length} movimentos. Confirme que este aviso pertence à semana de {s.rotulo}.</p>
+        <button className={principal} onClick={confirmarViaVerde}>Importar aviso nesta semana</button>
+        <button className={bt} onClick={() => setAviso(null)}>Cancelar</button>
+      </div>}
       <span role="status" className="text-sm">
         {msg}
       </span>
@@ -177,7 +209,7 @@ export default function Importacoes() {
     <>
       <Cabecalho
         titulo="Importações e conciliação"
-        sub="Modelo de teste aditivo. Cada referência só pode entrar uma vez por semana."
+        sub="Importe o modelo Excel ou o aviso de débito Via Verde (.xlsx)."
       >
         <SemanaChip />
         <button disabled={t.fechada} className={principal} onClick={() => E(true)}>
@@ -245,7 +277,7 @@ export default function Importacoes() {
           {t.consumos.map((x) => (
             <tr key={x.referencia}>
               <Td>{x.data}</Td>
-              <Td>{x.referencia}</Td>
+              <Td>{x.descricao ?? x.referencia}</Td>
               <Td>{x.fonte}</Td>
               <Td>{eur(x.valor)}</Td>
               <Td>

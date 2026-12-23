@@ -38,6 +38,7 @@ export const bloqueado = (id: number) =>
 export const arquivos: {
   inicio: string;
   fim: string;
+  referenciasViaVerde?: string[];
   linhas: Calculo[];
   estados: Record<number, string>;
   decisoes: Record<number, string>;
@@ -120,6 +121,7 @@ export function avancar() {
         inicio: s.inicio,
         fim: s.fim,
         linhas,
+        referenciasViaVerde: t.consumos.filter(c => c.referencia.startsWith('VV:')).map(c => c.referencia),
         estados: t.pagamentos,
         decisoes: t.negativos,
         mov: ls.filter((l) => l.data >= s.inicio && l.data <= s.fim),
