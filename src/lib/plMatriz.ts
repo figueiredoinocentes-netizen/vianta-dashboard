@@ -32,7 +32,7 @@ export const LINHAS: LinhaDef[] = [
   { id: 'plataformas', nome: 'Plataformas', grupo: 'rendimentos', fonte: 'Rendimento bruto mensal da Uber e da Bolt (portais das plataformas), sem IVA, registado com a natureza "Rendimento de plataformas" (tipo Receita, centro TVDE). Mais as faturas emitidas com centro TVDE.' },
   { id: 'garagem', nome: 'Garagem', grupo: 'rendimentos', fonte: 'Vendas e outros proveitos da Gestão de Frota, validados com as faturas emitidas (centro Stand).' },
   { id: 'turismo', nome: 'Turismo', grupo: 'rendimentos', fonte: 'Serviços da app de transfers (concluídos, por faturar, ou confirmados com data já passada), com ou sem fatura: preço da app, que já é s/ IVA. Mais todas as faturas emitidas do Turismo (centro Turismo), s/ IVA. Quando um serviço da app já tem fatura, conta a fatura e o serviço fica a 0: nos hotéis, a fatura cobre os serviços do mês anterior pagos pelo hotel (os pagos ao motorista contam pela app); nos clientes finais, os serviços feitos até à data da fatura. InterCruises conta só pelas faturas.' },
-  { id: 'ativos_fixos', nome: 'Alienação de ativos fixos', grupo: 'rendimentos', fonte: 'Venda de viaturas marcadas como "Ativo fixo do TVDE" na ficha (estiveram em aluguer antes de serem vendidas). Mais ou menos-valia = venda s/ IVA − custo de compra + amortização acumulada. Amortização em 5 anos (60 duodécimos) do custo de compra, contando os meses desde o mês da aquisição até ao mês anterior ao da venda. Não entra na Garagem nem no Custo das vendas.' },
+  { id: 'ativos_fixos', nome: 'Alienação de ativos fixos', grupo: 'rendimentos', fonte: 'Venda de viaturas marcadas como "Ativo fixo do TVDE" na ficha (estiveram em aluguer antes de serem vendidas). Mais ou menos-valia = venda s/ IVA − custo de compra + amortização acumulada. Amortização em 4 anos (48 duodécimos) do custo de compra, contando os meses desde o mês da aquisição até ao mês anterior ao da venda. Não entra na Garagem nem no Custo das vendas.' },
   { id: 'custo_vendas', nome: 'Custo das vendas', grupo: 'gastos', fonte: 'Valor de compra e custos da viatura (Gestão de Frota), das viaturas vendidas no período.' },
   { id: 'pessoal', nome: 'Pessoal', grupo: 'gastos', fonte: 'Recibos verdes / faturas e mapa de ordenados (natureza "Pessoal"), imputados por pessoa.', naturezas: ['Pessoal'] },
   { id: 'motoristas', nome: 'Motoristas', grupo: 'gastos', fonte: 'Repasse mensal a motoristas (Frota360), registado com a natureza "Pagamento a motoristas". É o líquido que o motorista recebe, já sem combustível, energia e portagens.', naturezas: ['Pagamento a motoristas'] },
@@ -96,9 +96,9 @@ const eFaturaAssociada = (m: Movimento) => (m.obs || '').includes('Associada à 
 /** Fatura emitida (linha SAF-T) que conta como receita. As de tipo Venda também, salvo se associadas a uma venda validada. */
 export const eReceitaSaft = (m: Movimento) =>
   eSaft(m) && !(m.tipo === 'Venda' && eFaturaAssociada(m)) && !anulada(m) && toNum(m.valor) > 0;
-/** Amortização do ativo fixo do TVDE: 5 anos (60 duodécimos). */
-export const DUODECIMOS_AMORTIZACAO = 60;
-/** Duodécimos desde o mês da aquisição até ao mês anterior ao da venda (0 a 60). */
+/** Amortização do ativo fixo do TVDE: 4 anos (48 duodécimos). */
+export const DUODECIMOS_AMORTIZACAO = 48;
+/** Duodécimos desde o mês da aquisição até ao mês anterior ao da venda (0 a 48). */
 export function duodecimos(aquisicao: string, venda: string): number {
   const [ya, ma] = aquisicao.slice(0, 7).split('-').map(Number);
   const [yv, mv] = venda.slice(0, 7).split('-').map(Number);

@@ -180,8 +180,8 @@ describe('alienação de ativos fixos do TVDE', () => {
       ],
       cs, todos,
     );
-    // out/2023 → mar/2026 = 29 duodécimos; 12000 × 29/60 = 5800
-    expect(r.linhas.ativos_fixos.TVDE).toBeCloseTo(7520.33 - 12000 + 5800, 2);
+    // out/2023 → mar/2026 = 29 duodécimos; 12000 × 29/48 = 7250
+    expect(r.linhas.ativos_fixos.TVDE).toBeCloseTo(7520.33 - 12000 + 7250, 2);
     expect(r.linhas.garagem.Stand).toBe(0);
     expect(r.linhas.custo_vendas.Stand).toBe(0);
     expect(r.linhas.manutencao.TVDE).toBe(100);
@@ -189,9 +189,9 @@ describe('alienação de ativos fixos do TVDE', () => {
     expect(r.nVendas).toBe(0);
   });
 
-  it('amortização limitada a 60 duodécimos', async () => {
+  it('amortização limitada a 48 duodécimos', async () => {
     const { duodecimos } = await import('@/lib/plMatriz');
-    expect(duodecimos('2018-01-15', '2026-03-01')).toBe(60);
+    expect(duodecimos('2018-01-15', '2026-03-01')).toBe(48);
     expect(duodecimos('2023-10-30', '2026-03-12')).toBe(29);
     expect(duodecimos('2026-03-01', '2026-03-20')).toBe(0);
   });
