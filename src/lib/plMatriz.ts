@@ -31,7 +31,7 @@ export interface LinhaDef {
 export const LINHAS: LinhaDef[] = [
   { id: 'plataformas', nome: 'Plataformas', grupo: 'rendimentos', fonte: 'Rendimento bruto mensal da Uber e da Bolt (portais das plataformas), sem IVA, registado com a natureza "Rendimento de plataformas" (tipo Receita, centro TVDE). Mais as faturas emitidas com centro TVDE.' },
   { id: 'garagem', nome: 'Garagem', grupo: 'rendimentos', fonte: 'Vendas e outros proveitos da Gestão de Frota, validados com as faturas emitidas (centro Stand).' },
-  { id: 'turismo', nome: 'Turismo', grupo: 'rendimentos', fonte: 'Serviços da app de transfers (concluídos, por faturar, ou confirmados com data já passada), com ou sem fatura: preço da app já é s/ IVA. Mais as faturas emitidas do Turismo (centro Turismo) de clientes que não passam pela app (ex.: Choice Car, Daytrip, InterCruises) e todas as anteriores à app. A fatura de um serviço que já está na app não volta a contar. InterCruises conta só pelas faturas.' },
+  { id: 'turismo', nome: 'Turismo', grupo: 'rendimentos', fonte: 'Serviços da app de transfers (concluídos, por faturar, ou confirmados com data já passada), com ou sem fatura: preço da app, que já é s/ IVA. Mais todas as faturas emitidas do Turismo (centro Turismo), s/ IVA. Quando um serviço da app já tem fatura, conta a fatura e o serviço fica a 0: nos hotéis, a fatura cobre os serviços do mês anterior pagos pelo hotel (os pagos ao motorista contam pela app); nos clientes finais, os serviços feitos até à data da fatura. InterCruises conta só pelas faturas.' },
   { id: 'ativos_fixos', nome: 'Alienação de ativos fixos', grupo: 'rendimentos', fonte: 'Venda de viaturas marcadas como "Ativo fixo do TVDE" na ficha (estiveram em aluguer antes de serem vendidas). Mais ou menos-valia = venda s/ IVA − custo de compra + amortização acumulada. Amortização em 5 anos (60 duodécimos) do custo de compra, contando os meses desde o mês da aquisição até ao mês anterior ao da venda. Não entra na Garagem nem no Custo das vendas.' },
   { id: 'custo_vendas', nome: 'Custo das vendas', grupo: 'gastos', fonte: 'Valor de compra e custos da viatura (Gestão de Frota), das viaturas vendidas no período.' },
   { id: 'pessoal', nome: 'Pessoal', grupo: 'gastos', fonte: 'Recibos verdes / faturas e mapa de ordenados (natureza "Pessoal"), imputados por pessoa.', naturezas: ['Pessoal'] },
@@ -247,24 +247,45 @@ export function calcularMatriz(
   /** Viatura que foi ativo fixo do TVDE: a venda é alienação de ativo, não venda do Stand. */
   const eAtivo = (cid: number | null | undefined) => cid != null && !!carroPorId.get(cid)?.ativo_fixo_tvde;
 
-  // ── Turismo: serviços da app (com ou sem fatura) ──
+  // ── Turismo: faturas emitidas + serviços da app sem fatura ──
   const servicosApp = servicos.filter((s) => !PARCEIROS_SO_FATURAS.test(norm(s.hotel)) && servicoConta(s, hoje));
-  /** Início da app: faturas anteriores contam sempre (não há serviços com que as comparar). */
-  const inicioApp = servicosApp.map(dataServico).filter(Boolean).sort()[0] || '9999-12-31';
-  const chavesApp = new Set(servicosApp.filter((s) => !eB2C(s)).flatMap((s) => chavesParceiro(s.hotel)));
-  const clientesB2C = servicosApp.filter(eB2C).map((s) => norm(s.name));
-  /** Fatura do Turismo de um cliente que já está na app: a receita conta pelo serviço, não pela fatura. */
-  const faturaCobertaPelaApp = (m: Movimento) => {
-    if ((m.data || '').slice(0, 10) < inicioApp) return false;
+  /**
+   * Serviços da app já faturados: a fatura é a fonte de verdade e o serviço fica a 0 €.
+   * - Hotéis/agências: a fatura (mensal) cobre os serviços pagos pelo hotel até ao fim do mês anterior
+   *   (ou até à própria data, se for emitida depois do dia 15). O que o cliente paga ao motorista não vai na fatura.
+   * - Clientes finais (B2C): cobre os serviços desse cliente até à data da fatura.
+   * Não há ligação serviço↔fatura na app; cruza-se por nome e data, no máximo 62 dias para trás.
+   */
+  const faturaDoServico = new Map<string, Movimento>();
+  const faturasTurismo = movs
+    .filter((m) => m.centro_custo === 'Turismo' && eReceita(m) && !!m.data && !!norm(m.contraparte))
+    .sort((x, y) => x.data!.localeCompare(y.data!));
+  for (const m of faturasTurismo) {
+    const data = m.data!.slice(0, 10);
     const c = norm(m.contraparte);
-    if (!c) return false;
-    if (chavesParceiro(m.contraparte).some((w) => chavesApp.has(w))) return true;
-    return clientesB2C.some((n) => n && (n.includes(c) || c.includes(n)));
-  };
+    const chaves = new Set(chavesParceiro(m.contraparte));
+    const limiteHotel = Number(data.slice(8, 10)) <= 15 ? `${data.slice(0, 7)}-00` : data;
+    const inicio = new Date(Date.parse(data) - 62 * 86400000).toISOString().slice(0, 10);
+    for (const s of servicosApp) {
+      const d = dataServico(s);
+      if (!d || d < inicio || faturaDoServico.has(s.id)) continue;
+      const nome = norm(s.name);
+      const coberto = eB2C(s)
+        ? d <= data && !!nome && (nome.includes(c) || c.includes(nome))
+        : d <= limiteHotel && s.payment !== 'driver' && chavesParceiro(s.hotel).some((w) => chaves.has(w));
+      if (coberto) faturaDoServico.set(s.id, m);
+    }
+  }
   for (const s of servicosApp) {
     if (!noPeriodo({ data: dataServico(s) } as Movimento)) continue;
     const preco = toNum(s.price);
     const tipo = norm(s.service_type) === 'tour' ? 'Tour' : 'Transfer';
+    const fatura = faturaDoServico.get(s.id);
+    if (fatura) {
+      // Fica no detalhe a 0 €, para se ver que foi considerado.
+      somar('turismo', 'Turismo', { mov: null, servico: s, valor: 0, nota: `Serviço da app · ${tipo} · conta pela fatura ${fatura.n_documento || ''}`.trim() });
+      continue;
+    }
     somar('turismo', 'Turismo', {
       mov: null,
       servico: s,
@@ -298,11 +319,6 @@ export function calcularMatriz(
       porClassificar.receita += sv(m);
       porClassificar.n++;
       detalhePorClassificar.push({ mov: m, valor: sv(m), nota: 'Rendimento sem centro de custo' });
-      continue;
-    }
-    if (area === 'Turismo' && faturaCobertaPelaApp(m)) {
-      // Fica no detalhe a 0 €, para se ver que foi considerada.
-      somar('turismo', area, { mov: m, valor: 0, nota: 'Fatura de cliente da app: a receita conta pelos serviços da app' });
       continue;
     }
     somar(area === 'TVDE' ? 'plataformas' : area === 'Stand' ? 'garagem' : 'turismo', area, { mov: m, valor: sv(m) });
