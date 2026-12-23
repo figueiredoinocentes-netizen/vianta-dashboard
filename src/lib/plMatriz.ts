@@ -31,7 +31,7 @@ export interface LinhaDef {
 export const LINHAS: LinhaDef[] = [
   { id: 'plataformas', nome: 'Plataformas', grupo: 'rendimentos', fonte: 'Rendimento bruto mensal da Uber e da Bolt (portais das plataformas), sem IVA, registado com a natureza "Rendimento de plataformas" (tipo Receita, centro TVDE). Mais as faturas emitidas com centro TVDE.' },
   { id: 'garagem', nome: 'Garagem', grupo: 'rendimentos', fonte: 'Vendas e outros proveitos da Gestão de Frota, validados com as faturas emitidas (centro Stand).' },
-  { id: 'turismo', nome: 'Turismo', grupo: 'rendimentos', fonte: 'Serviços da app de transfers (concluídos, por faturar, ou confirmados com data já passada), com ou sem fatura: preço da app tratado como c/ IVA a 6% (por confirmar). Mais as faturas emitidas do Turismo (centro Turismo) de clientes que não passam pela app (ex.: Choice Car, Daytrip, InterCruises) e todas as anteriores à app. A fatura de um serviço que já está na app não volta a contar. InterCruises conta só pelas faturas.' },
+  { id: 'turismo', nome: 'Turismo', grupo: 'rendimentos', fonte: 'Serviços da app de transfers (concluídos, por faturar, ou confirmados com data já passada), com ou sem fatura: preço da app já é s/ IVA. Mais as faturas emitidas do Turismo (centro Turismo) de clientes que não passam pela app (ex.: Choice Car, Daytrip, InterCruises) e todas as anteriores à app. A fatura de um serviço que já está na app não volta a contar. InterCruises conta só pelas faturas.' },
   { id: 'ativos_fixos', nome: 'Alienação de ativos fixos', grupo: 'rendimentos', fonte: 'Venda de viaturas marcadas como "Ativo fixo do TVDE" na ficha (estiveram em aluguer antes de serem vendidas). Mais ou menos-valia = venda s/ IVA − custo de compra + amortização acumulada. Amortização em 5 anos (60 duodécimos) do custo de compra, contando os meses desde o mês da aquisição até ao mês anterior ao da venda. Não entra na Garagem nem no Custo das vendas.' },
   { id: 'custo_vendas', nome: 'Custo das vendas', grupo: 'gastos', fonte: 'Valor de compra e custos da viatura (Gestão de Frota), das viaturas vendidas no período.' },
   { id: 'pessoal', nome: 'Pessoal', grupo: 'gastos', fonte: 'Recibos verdes / faturas e mapa de ordenados (natureza "Pessoal"), imputados por pessoa.', naturezas: ['Pessoal'] },
@@ -137,8 +137,7 @@ export interface Parcela {
 }
 
 // ── Receita do Turismo: serviços da app de transfers + faturas de clientes fora da app ──
-/** Taxa de IVA assumida no preço da app (transporte de passageiros). Por confirmar. */
-export const IVA_SERVICOS_TURISMO = 0.06;
+// Os preços da app já são s/ IVA (confirmado pelo Francisco, 2026-12-23): entram sem conversão.
 /** Parceiros que contam só pelas faturas (a maior parte do que é faturado não passa pela app). */
 const PARCEIROS_SO_FATURAS = /intercruises/;
 const eB2C = (s: ServicoTurismo) => /cliente final|b2c/.test(norm(s.hotel));
@@ -269,9 +268,9 @@ export function calcularMatriz(
     somar('turismo', 'Turismo', {
       mov: null,
       servico: s,
-      valor: preco / (1 + IVA_SERVICOS_TURISMO),
+      valor: preco,
       nota: preco > 0
-        ? `Serviço da app · ${tipo} · ${preco.toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} € c/ IVA`
+        ? `Serviço da app · ${tipo} · ${preco.toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} € s/ IVA`
         : `Serviço da app · ${tipo} · sem preço`,
     });
   }
