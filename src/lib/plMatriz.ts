@@ -11,7 +11,7 @@ export type Valores = Record<Area, number>;
 
 export type LinhaId =
   | 'plataformas' | 'garagem' | 'turismo' | 'ativos_fixos'
-  | 'custo_vendas' | 'pessoal' | 'motoristas' | 'comissoes_investidores' | 'comissoes_plataformas'
+  | 'custo_vendas' | 'pessoal' | 'motoristas' | 'comissoes_investidores'
   | 'seguros' | 'combustiveis' | 'manutencao' | 'portagens' | 'outros';
 
 export interface LinhaDef {
@@ -29,7 +29,7 @@ export interface LinhaDef {
 }
 
 export const LINHAS: LinhaDef[] = [
-  { id: 'plataformas', nome: 'Plataformas', grupo: 'rendimentos', fonte: 'Rendimento bruto mensal da Uber e da Bolt (portais das plataformas), sem IVA, registado com a natureza "Rendimento de plataformas" (tipo Receita, centro TVDE). Mais as faturas emitidas com centro TVDE.' },
+  { id: 'plataformas', nome: 'Plataformas', grupo: 'rendimentos', fonte: 'Valor mensal recebido da Uber e da Bolt (já sem comissão, com reembolsos de portagens) menos o IVA das viagens, registado com a natureza "Rendimento de plataformas" (tipo Receita, centro TVDE). Mais as faturas emitidas com centro TVDE.' },
   { id: 'garagem', nome: 'Garagem', grupo: 'rendimentos', fonte: 'Vendas e outros proveitos da Gestão de Frota, validados com as faturas emitidas (centro Stand).' },
   { id: 'turismo', nome: 'Turismo', grupo: 'rendimentos', fonte: 'Serviços da app de transfers (concluídos, por faturar, ou confirmados com data já passada), com ou sem fatura: preço da app, que já é s/ IVA. Mais todas as faturas emitidas do Turismo (centro Turismo), s/ IVA. Quando um serviço da app já tem fatura, conta a fatura e o serviço fica a 0: nos hotéis, a fatura cobre os serviços do mês anterior pagos pelo hotel (os pagos ao motorista contam pela app); nos clientes finais, os serviços feitos até à data da fatura. InterCruises conta só pelas faturas.' },
   { id: 'ativos_fixos', nome: 'Alienação de ativos fixos', grupo: 'rendimentos', fonte: 'Venda de viaturas marcadas como "Ativo fixo do TVDE" na ficha (estiveram em aluguer antes de serem vendidas). Mais ou menos-valia = venda s/ IVA − custo de compra + amortização acumulada. Amortização em 4 anos (48 duodécimos) do custo de compra, contando os meses desde o mês da aquisição até ao mês anterior ao da venda. Não entra na Garagem nem no Custo das vendas.' },
@@ -37,7 +37,6 @@ export const LINHAS: LinhaDef[] = [
   { id: 'pessoal', nome: 'Pessoal', grupo: 'gastos', fonte: 'Recibos verdes / faturas e mapa de ordenados (natureza "Pessoal"), imputados por pessoa.', naturezas: ['Pessoal'] },
   { id: 'motoristas', nome: 'Motoristas', grupo: 'gastos', fonte: 'Repasse mensal a motoristas (Frota360), registado com a natureza "Pagamento a motoristas". É o líquido que o motorista recebe, já sem combustível, energia e portagens.', naturezas: ['Pagamento a motoristas'] },
   { id: 'comissoes_investidores', nome: 'Comissões a investidores', grupo: 'gastos', fonte: 'Venda de viatura de investidor: % do investidor (ficha da viatura) sobre a margem da venda, calculada automaticamente. Pagamentos registados com a natureza "Comissão a investidores" também entram. Repasse mensal a proprietários das viaturas (Frota360) também entra por esta natureza.', naturezas: ['Comissão a investidores'] },
-  { id: 'comissoes_plataformas', nome: 'Comissões a plataformas', grupo: 'gastos', fonte: 'Comissão mensal descontada pela Uber e pela Bolt nos portais, natureza "Comissão de plataformas". As faturas de comissão ficam registadas com a natureza "Comissão de plataformas (fatura)" só como documento: não contam no P&L.', naturezas: ['Comissão de plataformas'] },
   { id: 'seguros', nome: 'Seguros', grupo: 'gastos', fonte: 'Prémios anuais/mensais, com % a imputar estimada.', naturezas: ['Seguro'], imputavel: true },
   { id: 'combustiveis', nome: 'Combustíveis', grupo: 'gastos', fonte: 'Faturas MyPrio (combustível e energia): mensal a partir da conciliação por fornecedor do Frota360, ou a fatura registada. Com % a imputar estimada.', naturezas: ['Combustível / Energia'], imputavel: true },
   { id: 'manutencao', nome: 'Manutenção', grupo: 'gastos', fonte: 'Gestão de Frota (ou pasta de documentos validados).', naturezas: ['Manutenção', 'Preparação', 'Pneus', 'Avaria'] },
@@ -84,13 +83,17 @@ const eArea = (c: string | null | undefined): c is Area => (AREAS as readonly st
 const anulada = (m: Movimento) => (m.descricao || '').startsWith('[ANULADA]');
 const eSaft = (m: Movimento) => (m.n_documento || '').startsWith('SAFT ');
 const eVendaViatura = (m: Movimento) => m.tipo === 'Venda' && !eSaft(m) && toNum(m.valor) > 0;
-/** Natureza do rendimento bruto mensal da Uber e da Bolt (portais), tipo Receita, centro TVDE. */
+/** Natureza do rendimento mensal da Uber e da Bolt (recebido, já sem comissão, menos o IVA das viagens), tipo Receita, centro TVDE. */
 export const NATUREZA_RENDIMENTO_PLATAFORMAS = 'Rendimento de plataformas';
 const eRendimentoPlataformas = (m: Movimento) =>
   m.tipo === 'Receita' && norm(m.categoria) === norm(NATUREZA_RENDIMENTO_PLATAFORMAS) && !anulada(m) && toNum(m.valor) > 0;
-/** Fatura de comissão das plataformas guardada só como documento: a comissão entra pelo valor descontado nos portais. */
+/** Fatura de comissão das plataformas guardada só como documento: a comissão já vem descontada no valor recebido. */
 export const NATUREZA_COMISSAO_FATURADA = 'Comissão de plataformas (fatura)';
-const eSoDocumento = (m: Movimento) => norm(m.categoria) === norm(NATUREZA_COMISSAO_FATURADA);
+/** Comissão mensal das plataformas, a zero: só informativa. Com valor, aparece em "Outros pagamentos" para se dar por ela. */
+const NATUREZA_COMISSAO_PLATAFORMAS = 'Comissão de plataformas';
+const eSoDocumento = (m: Movimento) =>
+  norm(m.categoria) === norm(NATUREZA_COMISSAO_FATURADA) ||
+  (norm(m.categoria) === norm(NATUREZA_COMISSAO_PLATAFORMAS) && toNum(m.valor) === 0);
 /** Fatura SAF-T escolhida ao validar uma venda do dashboard: a receita conta pelo movimento da venda validada. */
 const eFaturaAssociada = (m: Movimento) => (m.obs || '').includes('Associada à venda');
 /** Fatura emitida (linha SAF-T) que conta como receita. As de tipo Venda também, salvo se associadas a uma venda validada. */
