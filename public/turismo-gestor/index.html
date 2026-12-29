@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- Cópia de gestor.html (repo interface-tranfers, eec0e16) para o módulo Turismo do painel.
-     Diferenças: tema.css, leitura.js (dados reais, só leitura), sem notificações push, separadores vindos do painel (?pagina=). -->
+     Diferenças: tema.css, leitura.js (dados reais; alterações só no separador), sem notificações push, separadores vindos do painel (?pagina=). -->
 <html lang="pt">
 <head>
 <meta charset="UTF-8" />
@@ -324,7 +324,7 @@
 <link rel="stylesheet" href="/turismo-gestor/tema.css" />
 </head>
 <body>
-<div class="aviso-proto" id="aviso"><b>Só leitura.</b> Dados reais da app de transfers. Os dados pessoais dos clientes estão ocultos. Para alterar, usa a app de transfers.</div>
+<div class="aviso-proto" id="aviso"><b>Dados reais, sem gravar.</b> Podes usar tudo, mas o que mudares fica só neste separador e não altera a app de transfers. Os dados pessoais dos clientes estão ocultos. <button onclick="reporDadosReais()">Repor dados reais</button></div>
 
 <!-- TOPBAR -->
 <div class="topbar">
@@ -358,12 +358,16 @@
         <div class="page-header-sub">Todos os pedidos de transfer</div>
       </div>
     </div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <button class="btn-add" onclick="openNewServiceModal()">+ Novo Serviço</button>
+      <button class="btn-add" onclick="openImportModal()" style="background:transparent;border:1.5px solid var(--gold);color:var(--gold);">📥 Importar Excel</button>
+    </div>
   </div>
   <div class="container">
     <div class="filters" id="filters" style="justify-content:space-between;">
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button class="filter-btn" onclick="setFilter('pendente', this)">Pendentes</button>
-        <button class="filter-btn active" onclick="setFilter('todos', this)">Todos</button>
+        <button class="filter-btn active" onclick="setFilter('pendente', this)">Pendentes</button>
+        <button class="filter-btn" onclick="setFilter('todos', this)">Todos</button>
         <button class="filter-btn" onclick="setFilter('confirmado', this)">Confirmados</button>
         <button class="filter-btn" onclick="setFilter('por-faturar', this)">Por Faturar</button>
         <button class="filter-btn" onclick="setFilter('concluido', this)">Concluídos</button>
@@ -402,11 +406,13 @@
         <div class="page-header-sub">Equipa e frota</div>
       </div>
     </div>
+    <button class="btn-add" onclick="addDriver()">＋ Novo motorista</button>
   </div>
   <div class="container">
     <div class="team-card">
     <div class="team-card-header">
       <span class="team-card-title">Motoristas</span>
+      <span style="font-size:12px;color:var(--muted)">👆 clica numa linha para editar</span>
     </div>
     <div style="overflow-x:auto">
       <table style="width:100%;border-collapse:collapse">
@@ -414,11 +420,12 @@
           <tr>
             <th style="text-align:left;padding:10px 14px;font-size:11px;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--border)">Nome</th>
             <th style="text-align:left;padding:10px 14px;font-size:11px;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--border)">Regularidade</th>
-            <th style="text-align:left;padding:10px 14px;font-size:11px;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--border)">Tipo de viatura</th>
+            <th style="text-align:left;padding:10px 14px;font-size:11px;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--border)">Contacto</th>
+            <th style="text-align:left;padding:10px 14px;font-size:11px;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--border)">Carro</th>
           </tr>
         </thead>
         <tbody id="drivers-list">
-          <tr><td colspan="3" style="padding:20px;text-align:center;color:var(--muted)">A carregar…</td></tr>
+          <tr><td colspan="4" style="padding:20px;text-align:center;color:var(--muted)">A carregar…</td></tr>
         </tbody>
       </table>
     </div>
@@ -458,6 +465,20 @@
         <div class="empty">A carregar…</div>
       </div>
     </div>
+
+    <!-- Adicionar -->
+    <div class="team-card" style="padding:20px;">
+      <div style="font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);margin-bottom:14px;">Novo parceiro</div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <input class="add-input" id="new-partner-name" placeholder="Nome do hotel" style="flex:1;" />
+        <button class="btn-add" onclick="addPartner()">Adicionar</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;margin-top:8px;">
+        <input type="checkbox" id="new-partner-premium" checked style="accent-color:var(--gold);width:16px;height:16px;cursor:pointer;" />
+        <label for="new-partner-premium" style="font-size:13px;cursor:pointer;">Parceiro ⭐ premium</label>
+      </div>
+    </div>
+
   </div>
 </div>
 
@@ -792,6 +813,8 @@
 
     <div style="display:flex;gap:8px;justify-content:flex-end;">
       <button onclick="closeViewServiceModal()" style="background:transparent;border:1px solid var(--border);color:var(--text);border-radius:8px;padding:9px 16px;cursor:pointer;font-family:inherit;font-size:13px;">Fechar</button>
+      <button onclick="editFromViewModal()" style="background:transparent;border:1px solid var(--border);color:var(--text);border-radius:8px;padding:9px 16px;cursor:pointer;font-family:inherit;font-size:13px;">Editar</button>
+      <button class="btn-add" id="vm-copy-btn" onclick="copyDriverMessage()">📋 Copiar p/ motorista</button>
     </div>
   </div>
 </div>
@@ -1078,7 +1101,7 @@
 <script>
 // all data via Netlify Function → Google Sheets
 
-let transfers = [], drivers = [], vehicles = [], partners = [], pricing = [], currentFilter = 'todos';
+let transfers = [], drivers = [], vehicles = [], partners = [], pricing = [], currentFilter = 'pendente';
 let servicosPartnerFilter = 'todos';
 let premiumFilter = false;
 const BASE_URL = 'https://vianta-transfers.netlify.app';
@@ -1107,8 +1130,10 @@ function premiumBadge(t) {
   return isPremiumService(t) ? '<span style="display:inline-flex;align-items:center;gap:3px;"><span style="color:#D4AF37;font-size:12px;">⭐</span><span style="font-size:10px;color:#D4AF37;font-weight:500;background:rgba(212,175,55,0.12);padding:1px 6px;border-radius:4px;">PREMIUM</span></span>' : '';
 }
 function dirLabel(t) {
-  if (t.service_type === 'tour') return '<span class="dir-badge dir-tour">🗺️ Tour</span>';
-  if (t.dir === 'custom') return '<span class="dir-badge dir-a2h">Outro percurso</span>';
+  if (t.service_type === 'tour' && !t.origin && !t.destination) return '<span class="dir-badge dir-tour">🗺️ Tour (percurso oculto)</span>';
+  if (t.dir === 'custom' && !t.origin && !t.destination) return '<span class="dir-badge dir-a2h">Percurso oculto</span>';
+  if (t.service_type === 'tour') return '<span class="dir-badge dir-tour">🗺️ ' + (t.origin||'—') + ' → ' + (t.destination||'—') + ' → ' + (t.dropoff||'—') + '</span>';
+  if (t.dir === 'custom') return '<span class="dir-badge dir-a2h">' + (t.origin||'—') + ' → ' + (t.destination||'—') + '</span>';
   if (t.dir === 'h2a') return '<span class="dir-badge dir-h2a">Hotel → Aeroporto</span>';
   return '<span class="dir-badge dir-a2h">Aeroporto → Hotel</span>';
 }
@@ -1254,12 +1279,17 @@ async function loadAll() {
 // ── PARTNERS ─────────────────────────────────────
 function renderPartners() {
   const el = document.getElementById('partners-list');
-  if (!partners.length) { el.innerHTML = '<div class="empty">Sem parceiros.</div>'; return; }
+  if (!partners.length) { el.innerHTML = '<div class="empty">Sem parceiros. Adiciona o primeiro abaixo.</div>'; return; }
   el.innerHTML = partners.map(p => `
-    <div class="team-list-item partner-row">
+    <div class="team-list-item partner-row" onclick="openPartnerModal(${p.id})">
       <div style="flex:1;min-width:0;">
         <div class="team-item-name">${p.name}</div>
+        <div class="team-item-sub" style="display:flex;align-items:center;gap:6px;margin-top:3px;">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${BASE_URL}/?parceiro=${p.slug}</span>
+          <button onclick="event.stopPropagation();copyLink('${p.slug}')" id="copy-btn-${p.slug}" style="flex-shrink:0;background:none;border:none;color:var(--gold);cursor:pointer;font-size:11px;font-weight:500;padding:0;">Copiar</button>
+        </div>
       </div>
+      <span style="flex-shrink:0;margin-left:12px;opacity:0.45;font-size:14px;">✏️</span>
     </div>`).join('');
 }
 
@@ -1589,7 +1619,19 @@ function renderTransfers() {
     return;
   }
 
-  {
+  // Pendentes get inline driver/vehicle dropdowns
+  if (currentFilter === 'pendente') {
+    const headerRow = document.querySelector('.transfers-table thead tr');
+    headerRow.innerHTML = '<th>Cliente / Parceiro</th><th>Percurso</th><th>Data & Hora</th><th>Preço</th><th>Motorista recebe</th><th>Motorista</th><th>Viatura</th><th></th>';
+    headerRow.querySelectorAll('th').forEach(th => th.style.cssText = '');
+
+    tbody.innerHTML = list.map(t => {
+      const driverOpts = drivers.map(d => `<option value="${d.id}" ${String(t.driver) === String(d.id) ? 'selected' : ''}>${d.name}</option>`).join('');
+      const vehicleOpts = vehicles.map(v => `<option value="${v.id}" ${String(t.vehicle) === String(v.id) ? 'selected' : ''}>${v.name}</option>`).join('');
+      const isSaved = t.driver && t.vehicle;
+      return `<tr style="cursor:pointer;${isSaved ? 'opacity:0.6;' : ''}border-left:3px solid ${statusColor(t.status)};${isPremiumService(t) ? 'background:rgba(212,175,55,0.04);' : ''}" onclick="openViewServiceModal('${t.id}')">\n        <td>\n          <div class="cell-name">${t.name || '—'}</div>\n          <div class="cell-hotel">${partnerName(t)} ${premiumBadge(t)}</div>\n        </td>\n        <td>${dirLabel(t)}</td>\n        <td>\n          <div>${fmtDate(t.date)}</div>\n          <div class="cell-sub">${fmtTime(t.time)}</div>\n        </td>\n        <td>${(() => { const v = parseFloat(t.price); return isNaN(v) ? '—' : '€' + v.toFixed(2); })()}</td>\n      <td><input class="inline-input" type="number" min="0" step="0.01" id="id-payout-${t.id}" value="${t.driver_payout || ''}" placeholder="0.00" onclick="event.stopPropagation()" onchange="onAssignChange('${t.id}')" style="width:80px;padding:4px 6px;border-radius:6px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-family:inherit;font-size:13px;text-align:center;" /></td>\n      <td>\n        <select class="inline-select" id="id-driver-${t.id}" onclick="event.stopPropagation()" onchange="onAssignChange('${t.id}')" style="min-width:130px;">\n          <option value="">— motorista —</option>\n            ${driverOpts}\n          </select>\n        </td>\n        <td>\n          <select class="inline-select" id="id-vehicle-${t.id}" onclick="event.stopPropagation()" onchange="onAssignChange('${t.id}')" style="min-width:130px;">\n            <option value="">— viatura —</option>\n            ${vehicleOpts}\n          </select>\n        </td>\n        <td>\n          <button class="btn-save" id="id-save-${t.id}" onclick="event.stopPropagation();saveAssignment('${t.id}')" ${t.driver && t.vehicle ? '' : ''}>${isSaved ? '✓' : 'Guardar'}</button>\n        </td>\n      </tr>`;
+    }).join('');
+  } else {
     // Reset header to original columns
     const headerRow = document.querySelector('.transfers-table thead tr');
     headerRow.innerHTML = '<th>Cliente / Parceiro</th><th>Percurso</th><th>Veículo</th><th>Data & Hora</th>';
@@ -1693,6 +1735,7 @@ function openViewServiceModal(id) {
   if (driverName) rows.push(`<div style="grid-column:1/-1">🚗 Motorista: <strong>${driverName}</strong></div>`);
 
   document.getElementById('vm-details').innerHTML = rows.join('');
+  document.getElementById('vm-copy-btn').textContent = '📋 Copiar p/ motorista';
   document.getElementById('view-service-modal').style.display = 'flex';
 }
 
@@ -2064,14 +2107,15 @@ function renderDrivers() {
     const cb = CAT_ORDER[b.category] !== undefined ? CAT_ORDER[b.category] : 9;
     return (ca - cb) || (a.name || '').localeCompare(b.name || '');
   });
-  if (!list.length) { el.innerHTML = '<tr><td colspan="3" style="padding:20px;text-align:center;color:var(--muted)">Sem motoristas.</td></tr>'; return; }
+  if (!list.length) { el.innerHTML = '<tr><td colspan="4" style="padding:20px;text-align:center;color:var(--muted)">Sem motoristas.</td></tr>'; return; }
   el.innerHTML = list.map(d => {
     const inactive = String(d.active) === 'false';
     return `
-    <tr style="border-bottom:1px solid var(--border);${inactive ? 'opacity:0.55;' : ''}" onmouseover="this.style.background='rgba(127,127,127,0.05)'" onmouseout="this.style.background=''">
+    <tr onclick="openDriverModal(${d.id})" style="cursor:pointer;border-bottom:1px solid var(--border);${inactive ? 'opacity:0.55;' : ''}" onmouseover="this.style.background='rgba(127,127,127,0.05)'" onmouseout="this.style.background=''">
       <td style="padding:10px 14px"><strong>${h(d.name)}</strong></td>
       <td style="padding:10px 14px">${inactive ? inBadge : catBadge(d.category)}</td>
-      <td style="padding:10px 14px">${h(d.vehicle_type)}</td>
+      <td style="padding:10px 14px">${h(d.phone)}</td>
+      <td style="padding:10px 14px">${d.car ? h(d.car) + (d.plate ? ' <span style="color:var(--muted);font-size:12px">' + h(d.plate) + '</span>' : '') : '—'}</td>
     </tr>`;
   }).join('');
 }
@@ -2273,6 +2317,14 @@ function renderVehicles() {
     <div class="team-list-item" id="vehicle-row-${v.id}">
       <div style="flex:1;" id="vehicle-view-${v.id}">
         <div class="team-item-name">${v.name}</div>
+      </div>
+      <div style="flex:1;display:none;gap:8px;" id="vehicle-edit-${v.id}">
+        <input class="add-input" id="vehicle-edit-name-${v.id}" value="${v.name}" style="flex:1;" />
+      </div>
+      <div style="display:flex;gap:6px;flex-shrink:0;">
+        <button class="btn-add" id="vehicle-save-btn-${v.id}" style="display:none;padding:6px 12px;font-size:12px;" onclick="saveVehicle(${v.id})">Guardar</button>
+        <button class="btn-add" id="vehicle-edit-btn-${v.id}" style="padding:6px 12px;font-size:12px;background:transparent;border:1px solid var(--border);color:var(--text);" onclick="startEditVehicle(${v.id})">Editar</button>
+        <button class="btn-remove" onclick="removeVehicle(${v.id})">Remover</button>
       </div>
     </div>`).join('');
 }

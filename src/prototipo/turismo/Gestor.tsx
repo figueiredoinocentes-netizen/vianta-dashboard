@@ -1,5 +1,6 @@
 // Turismo: a plataforma de gestão de transfers e tours (gestor.html da app vianta-transfers) dentro do painel.
-// A página vive em public/turismo-gestor/ e mostra os dados reais só em leitura (leitura.js + função turismo-leitura).
+// A página vive em public/turismo-gestor/ com todas as funções da app sobre dados reais.
+// As alterações ficam só no separador (leitura.js); a função turismo-leitura só aceita consultas.
 import TopNav from '@/components/layout/TopNav';
 
 type Pagina = 'servicos' | 'calendario' | 'parceiros' | 'equipa' | 'dashboard';

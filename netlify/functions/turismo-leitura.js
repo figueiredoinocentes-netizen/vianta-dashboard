@@ -19,15 +19,16 @@ const semMatricula = (v) => String(limpo(v)).replace(MATRICULA, '').replace(/[\s
 
 const TIPOS = {
   transfers: (r) => ({
-    ...escolher(['id', 'dir', 'service_type', 'date', 'status', 'partner_id', 'driver', 'vehicle', 'car_type', 'adults', 'children', 'luggage', 'payment', 'price', 'driver_payout', 'created_via'])(r),
+    ...escolher(['id', 'dir', 'service_type', 'date', 'status', 'partner_id', 'driver', 'vehicle', 'car_type', 'adults', 'children', 'luggage', 'payment', 'price', 'driver_payout', 'created_via', 'child_seat'])(r),
     time: hora(r.time),
     tour_arrival: hora(r.tour_arrival),
     name: 'Cliente (nome oculto)',
   }),
-  drivers: (r) => ({ ...escolher(['id', 'active', 'category', 'vehicle_type'])(r), name: nomeCurto(r.name) }),
+  drivers: (r) => ({ ...escolher(['id', 'active', 'category', 'vehicle_type', 'color'])(r), name: nomeCurto(r.name), car: r.car ? semMatricula(r.car) : '' }),
   vehicles: (r) => ({ ...escolher(['id', 'active'])(r), name: semMatricula(r.name) }),
-  partners: escolher(['id', 'name', 'premium']),
+  partners: escolher(['id', 'slug', 'name', 'premium']),
   pricing: escolher(['id', 'price_h2a_sedan', 'price_h2a_van', 'price_a2h_sedan', 'price_a2h_van', 'commission_percent']),
+  driver_schedules: escolher(['id', 'driver_id', 'days', 'start_time', 'end_time', 'max_shift_h']),
 };
 
 const resposta = (statusCode, corpo) => ({

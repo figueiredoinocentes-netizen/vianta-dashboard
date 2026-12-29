@@ -30,8 +30,8 @@ describe('turismo-leitura', () => {
   });
 
   it('encurta motoristas e tira matrículas', async () => {
-    origem([{ id: 1, name: 'Nome Do Apelido', phone: '900000000', plate: 'ZZ-11-AA' }]);
-    expect(JSON.parse((await pedir('GET', 'drivers')).body)[0]).toEqual({ id: 1, name: 'Nome A.', active: '', category: '', vehicle_type: '' });
+    origem([{ id: 1, name: 'Nome Do Apelido', phone: '900000000', plate: 'ZZ-11-AA', car: 'Sedan Exemplo 22-ZZ-33' }]);
+    expect(JSON.parse((await pedir('GET', 'drivers')).body)[0]).toEqual({ id: 1, name: 'Nome A.', active: '', category: '', vehicle_type: '', color: '', car: 'Sedan Exemplo' });
     origem([{ id: 1, name: 'Sedan Exemplo 11-ZZ-22' }]);
     expect(JSON.parse((await pedir('GET', 'vehicles')).body)[0].name).toBe('Sedan Exemplo');
   });
