@@ -52,7 +52,6 @@ export const MODULOS: Modulo[] = [
   { id: 'turismo', icon: Plane, label: 'Turismo', sub: 'Transfers e tours', itens: [
     { grupo: 'Operações', to: '/turismo/servicos', label: 'Serviços', icon: Plane },
     { grupo: 'Operações', to: '/turismo/calendario', label: 'Calendário', icon: CalendarDays },
-    { grupo: 'Operações', to: '/turismo/pagamentos', label: 'Pagamentos a motoristas', icon: Wallet },
     { grupo: 'Fichas', to: '/turismo/parceiros', label: 'Parceiros', icon: Building2 },
     { grupo: 'Fichas', to: '/turismo/motoristas', label: 'Motoristas', icon: Users },
     { grupo: 'Relatórios', to: '/turismo/dashboard', label: 'Faturação e comissões', icon: BarChart2 },

@@ -38,7 +38,6 @@ import MSemana from "./prototipo/motoristas/Semana";
 import MImportacoes from "./prototipo/motoristas/Importacoes";
 import MLancamentos from "./prototipo/motoristas/Lancamentos";
 import MProprietarios from "./prototipo/motoristas/Proprietarios";
-import MTurismo from "./prototipo/motoristas/Turismo";
 import MDocumentos from "./prototipo/motoristas/Documentos";
 import MPortal from "./prototipo/motoristas/Portal";
 import MCobertura from "./prototipo/motoristas/Cobertura";
@@ -92,7 +91,7 @@ const App = () => (
             <Route path="/motoristas/clientes" element={<MPessoas />} />
             <Route path="/motoristas/documentos" element={<MDocumentos />} />
             <Route path="/motoristas/regras" element={<MRegras />} />
-            <Route path="/turismo/pagamentos" element={<MTurismo />} />
+            <Route path="/turismo/pagamentos" element={<Navigate to="/turismo/servicos" replace />} />
             <Route path="/investidores/repasses" element={<MProprietarios />} />
             <Route path="/comercial/fecho" element={<PFecho />} />
             <Route path="/crm" element={<PCrm />} />
