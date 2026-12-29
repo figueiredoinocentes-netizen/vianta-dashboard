@@ -2,7 +2,7 @@
 // Nada disto é segurança real: o "Ver como" só filtra o menu para mostrar o que cada cargo veria.
 import { FileSignature,
   Home, Bell, Filter, FileText, Layers, Users, LayoutDashboard, Megaphone, BarChart2, SlidersHorizontal,
-  CalendarCheck, Wallet, Upload, ListChecks, FolderOpen, Smartphone, Grid3x3, Wrench, ClipboardCheck, Car,
+  CalendarCheck, CalendarDays, Wallet, Upload, ListChecks, FolderOpen, Smartphone, Grid3x3, Wrench, ClipboardCheck, Car,
   Package, Gauge, Plane, Building2, Handshake, ArrowLeftRight, Receipt, ChartNoAxesCombined, IdCard, Network,
   Lock, ShoppingCart, LayoutGrid, Target, Settings, Contact, type LucideIcon,
 } from 'lucide-react';
@@ -50,8 +50,12 @@ export const MODULOS: Modulo[] = [
     { grupo: 'Relatórios', to: '/operacoes', label: 'Visão da frota', icon: Gauge, end: true },
   ] },
   { id: 'turismo', icon: Plane, label: 'Turismo', sub: 'Transfers e tours', itens: [
-    { grupo: 'Operações', to: '/turismo/servicos', label: 'Serviços e pagamentos', icon: Plane },
+    { grupo: 'Operações', to: '/turismo/servicos', label: 'Serviços', icon: Plane },
+    { grupo: 'Operações', to: '/turismo/calendario', label: 'Calendário', icon: CalendarDays },
+    { grupo: 'Operações', to: '/turismo/pagamentos', label: 'Pagamentos a motoristas', icon: Wallet },
     { grupo: 'Fichas', to: '/turismo/parceiros', label: 'Parceiros', icon: Building2 },
+    { grupo: 'Fichas', to: '/turismo/motoristas', label: 'Motoristas', icon: Users },
+    { grupo: 'Relatórios', to: '/turismo/dashboard', label: 'Faturação e comissões', icon: BarChart2 },
   ] },
   { id: 'investidores', icon: Handshake, label: 'Investidores', sub: 'Viaturas cedidas', itens: [
     { grupo: 'Operações', to: '/investidores/repasses', label: 'Repasses', icon: ArrowLeftRight },

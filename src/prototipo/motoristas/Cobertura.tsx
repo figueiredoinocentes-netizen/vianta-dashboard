@@ -32,7 +32,7 @@ const M: [string, string, string, number, Dec][] = [
   ['Bónus por objetivos e indicações', 'Lançamentos (automático)', '/motoristas/pedidos', 5, 'Incluído'],
   ['Financiamentos (prestações)', 'Lançamentos → Financiamentos', '/motoristas/pedidos', 5, 'Incluído'],
   ['Repasse a proprietários', 'Investidores → Repasses', '/investidores/repasses', 5, 'Incluído'],
-  ['Turismo: pagamento aos motoristas', 'Turismo + extrato único', '/turismo/servicos', 5, 'Incluído'],
+  ['Turismo: pagamento aos motoristas', 'Turismo + extrato único', '/turismo/pagamentos', 5, 'Incluído'],
   ['Documentos dos motoristas (upload, validade)', 'Documentos + Portal', '/motoristas/documentos', 6, 'Incluído'],
   ['App / portal do motorista', 'Portal do motorista', '/portal-motorista', 6, 'Incluído'],
   ['Comunicação (email, notificações, push)', 'Motoristas → Taxas e regras', '/motoristas/regras', 6, 'Incluído'],

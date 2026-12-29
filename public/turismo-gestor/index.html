@@ -1,0 +1,2707 @@
+<!DOCTYPE html>
+<!-- Cópia de gestor.html (repo interface-tranfers, eec0e16) para o módulo Turismo do painel.
+     Diferenças: tema.css, sandbox.js (sem base de dados), sem notificações push, separadores vindos do painel (?pagina=). -->
+<html lang="pt">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#0D0D0B" />
+<title>Vianta — Gestão de Frota</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=DM+Mono&display=swap" rel="stylesheet" />
+<script src="/turismo-gestor/sandbox.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #F5F3EE;
+    --surface: #FFFFFF;
+    --surface2: #EFECE6;
+    --border: rgba(0,0,0,0.1);
+    --border-strong: rgba(0,0,0,0.2);
+    --gold: #B8913A;
+    --gold-light: #C9A555;
+    --gold-dim: rgba(184,145,58,0.1);
+    --text: #1A1A16;
+    --muted: #888070;
+    --muted2: #C0B8A8;
+    --success-bg: #EAF3DE;
+    --success-text: #3B6D11;
+    --warning-bg: #FDF0DC;
+    --warning-text: #8A5A10;
+    --info-bg: #E6F1FB;
+    --info-text: #185FA5;
+    --danger-bg: #FDECEA;
+    --danger-text: #991B1B;
+    --topbar-bg: #0D0D0B;
+    --topbar-border: rgba(196,160,80,0.2);
+    --topbar-gold: #C4A050;
+    --topbar-muted: #6A6458;
+    --radius: 8px;
+    --radius-lg: 12px;
+    --font: 'DM Sans', sans-serif;
+    --serif: 'Cormorant Garamond', serif;
+    --mono: 'DM Mono', monospace;
+  }
+
+  body { font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100vh; font-size: 16px; line-height: 1.5; }
+
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* TOPBAR */
+  .topbar {
+    background: var(--topbar-bg);
+    border-bottom: 0.5px solid var(--topbar-border);
+    padding: 0 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 58px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .logo-img { height: 34px; width: auto; }
+  .logo-divider { width: 0.5px; height: 20px; background: var(--topbar-border); }
+  .logo-text { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--topbar-muted); font-weight: 300; }
+  .topbar-badge {
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--topbar-gold);
+    border: 0.5px solid var(--topbar-border);
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-weight: 400;
+  }
+
+  /* TAB SWITCHER */
+  .tab-switcher { display: flex; justify-content: center; padding: 28px 28px 0; }
+  .tab-group { display: flex; background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 4px; gap: 4px; }
+  .tab { padding: 10px 28px; border-radius: 9px; font-size: 13px; font-weight: 500; letter-spacing: 0.02em; cursor: pointer; border: none; background: none; color: var(--muted); font-family: var(--font); transition: background 0.15s, color 0.15s, box-shadow 0.15s; }
+  .tab:hover { color: var(--text); }
+  .tab.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+
+  /* CONTAINER */
+  .container { max-width: 1100px; margin: 0 auto; padding: 24px 28px 80px; }
+
+  /* PAGE HEADER */
+  .page-header { padding: 28px 28px 0; max-width: 1100px; margin: 0 auto; display: flex; align-items: center; gap: 10px; }
+  .page-header-icon { width: 32px; height: 32px; background: var(--gold-dim); border: 0.5px solid rgba(184,145,58,0.25); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+  .page-header-title { font-size: 18px; font-weight: 500; color: var(--text); letter-spacing: -0.01em; }
+  .page-header-sub { font-size: 12px; color: var(--muted); margin-top: 1px; }
+
+  /* SECTION LABEL */
+  .section-label { font-size: 10px; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted2); margin-bottom: 10px; margin-top: 28px; }
+  .section-label:first-child { margin-top: 0; }
+
+  /* STATUS BADGE */
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11px; font-weight: 500; letter-spacing: 0.04em;
+    padding: 3px 10px; border-radius: 20px; white-space: nowrap;
+  }
+  .badge-pendente { background: var(--warning-bg); color: var(--warning-text); }
+  .badge-confirmado { background: var(--success-bg); color: var(--success-text); }
+  .badge-por-faturar { background: #E8E0F0; color: #5B3A8A; }
+  .badge-cancelado { background: var(--danger-bg); color: var(--danger-text); }
+  .badge-concluido { background: var(--surface2); color: var(--muted); }
+
+  /* TRANSFERS TABLE */
+  .transfers-table { width: 100%; border-collapse: collapse; margin-top: 4px; }
+  .transfers-table th {
+    text-align: left; font-size: 10px; font-weight: 500; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--muted2); padding: 10px 12px;
+    border-bottom: 1px solid var(--border); background: var(--surface2);
+  }
+  .transfers-table th:first-child { border-radius: 8px 0 0 0; }
+  .transfers-table th:last-child { border-radius: 0 8px 0 0; }
+  .transfers-table td { padding: 12px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; font-size: 13px; background: var(--surface); }
+  .transfers-table tr:last-child td { border-bottom: none; }
+  .transfers-table tr:last-child td:first-child { border-radius: 0 0 0 8px; }
+  .transfers-table tr:last-child td:last-child { border-radius: 0 0 8px 0; }
+  .transfers-table tr:hover td { background: #FAFAF7; }
+
+  .table-wrap { border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+
+  .cell-name { font-weight: 500; }
+  .cell-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .cell-hotel { font-size: 11px; color: var(--muted); }
+
+  /* INLINE SELECT */
+  .inline-select {
+    font-family: var(--font); font-size: 12px; color: var(--text);
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 6px; padding: 5px 8px; cursor: pointer;
+    min-width: 130px; outline: none;
+  }
+  .inline-select:focus { border-color: var(--gold); }
+
+  /* STATUS SELECT */
+  .status-select {
+    font-family: var(--font); font-size: 11px; font-weight: 500;
+    border: none; border-radius: 20px; padding: 4px 10px; cursor: pointer; outline: none;
+  }
+  .status-select.pendente { background: var(--warning-bg); color: var(--warning-text); }
+  .status-select.confirmado { background: var(--success-bg); color: var(--success-text); }
+  .status-select.por-faturar { background: #E8E0F0; color: #5B3A8A; }
+  .status-select.cancelado { background: var(--danger-bg); color: var(--danger-text); }
+  .status-select.concluido { background: var(--surface2); color: var(--muted); }
+
+  /* SAVE BTN */
+  .btn-save {
+    font-family: var(--font); font-size: 11px; font-weight: 500;
+    background: var(--gold); color: #fff; border: none;
+    border-radius: 6px; padding: 5px 12px; cursor: pointer;
+    transition: background 0.15s;
+  }
+  .btn-save:hover { background: var(--gold-light); }
+  .btn-save:disabled { background: var(--muted2); cursor: default; }
+
+  /* NEW SERVICE FORM — mirrors the partner booking page aesthetic */
+  .svc-form .section-label { font-size: 10px; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted2); margin: 20px 0 10px; }
+  .svc-form .section-label:first-child { margin-top: 0; }
+  .svc-form label { display: block; font-size: 11px; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 5px; text-transform: uppercase; }
+  .svc-form label .req { color: var(--gold); margin-left: 2px; }
+  .svc-form .form-group { margin-top: 12px; }
+  .svc-form .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  .svc-form input, .svc-form select, .svc-form textarea {
+    width: 100%; background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 9px 13px; font-size: 14px;
+    font-family: var(--font); color: var(--text); outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s; appearance: none;
+  }
+  .svc-form input:focus, .svc-form select:focus, .svc-form textarea:focus {
+    border-color: var(--gold); box-shadow: 0 0 0 3px rgba(184,145,58,0.12);
+  }
+  .svc-form textarea { resize: vertical; min-height: 68px; line-height: 1.5; }
+  .svc-form .dir-toggle { display: grid; gap: 8px; }
+  .svc-form .dir-btn {
+    padding: 12px 10px; border: 1px solid var(--border); border-radius: var(--radius);
+    background: var(--surface); color: var(--muted); font-size: 12px; cursor: pointer;
+    font-family: var(--font); text-align: center; transition: border-color 0.15s, color 0.15s, background 0.15s; line-height: 1.4;
+  }
+  .svc-form .dir-btn .dir-icon { font-size: 20px; display: block; margin-bottom: 4px; }
+  .svc-form .dir-btn:hover { border-color: var(--gold-light); color: var(--text); }
+  .svc-form .dir-btn.selected { border: 1.5px solid var(--gold); color: var(--gold); background: var(--gold-dim); font-weight: 500; }
+  .svc-form .route-pill {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 9px 14px; font-size: 13px; color: var(--muted); margin-top: 8px; display: flex; align-items: center; gap: 7px;
+  }
+  .svc-form .route-pill strong { color: var(--text); }
+  .svc-form .checkbox-row {
+    display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 11px 13px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    cursor: pointer; transition: border-color 0.15s;
+  }
+  .svc-form .checkbox-row:hover { border-color: var(--gold-light); }
+  .svc-form .checkbox-row input[type=checkbox] { width: 16px; height: 16px; cursor: pointer; accent-color: var(--gold); }
+  .svc-form .checkbox-row label { font-size: 14px; color: var(--text); margin: 0; cursor: pointer; text-transform: none; }
+  .svc-form .child-age-input { width: 80px; }
+
+  /* TEAM SECTION — cards grid */
+  .team-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 4px; }
+
+  .team-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+  .team-card-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .team-card-title { font-size: 13px; font-weight: 500; }
+  .team-card-body { padding: 0; }
+
+  .team-list-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 20px; border-bottom: 1px solid var(--border); font-size: 13px;
+  }
+  .team-list-item:last-child { border-bottom: none; }
+  .team-item-name { font-weight: 500; }
+  .partner-row { cursor: pointer; transition: background 0.15s; }
+  .partner-row:hover { background: var(--surface2); }
+  .cal-event:hover { outline: 1.5px solid currentColor; filter: brightness(0.95); }
+  .team-item-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  .btn-remove {
+    font-family: var(--font); font-size: 11px;
+    background: none; border: 1px solid var(--border);
+    border-radius: 6px; padding: 3px 10px; cursor: pointer;
+    color: var(--muted); transition: all 0.15s;
+  }
+  .btn-remove:hover { border-color: #991B1B; color: #991B1B; }
+
+  /* ADD FORM */
+  .add-form { padding: 16px 20px; background: var(--surface2); border-top: 1px solid var(--border); display: flex; gap: 8px; }
+  .add-input {
+    flex: 1; font-family: var(--font); font-size: 13px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 8px 12px; outline: none;
+    color: var(--text);
+  }
+  .add-input:focus { border-color: var(--gold); }
+  .btn-add {
+    font-family: var(--font); font-size: 12px; font-weight: 500;
+    background: var(--gold); color: #fff; border: none;
+    border-radius: var(--radius); padding: 8px 16px; cursor: pointer;
+    white-space: nowrap; transition: background 0.15s;
+  }
+  .btn-add:hover { background: var(--gold-light); }
+
+  /* FILTERS */
+  .filters { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .filter-btn {
+    font-family: var(--font); font-size: 12px; font-weight: 400;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 20px; padding: 5px 14px; cursor: pointer;
+    color: var(--muted); transition: all 0.15s;
+  }
+  .filter-btn:hover, .filter-btn.active { background: var(--gold); border-color: var(--gold); color: #fff; }
+
+  /* EMPTY */
+  .empty { text-align: center; padding: 40px 20px; color: var(--muted); font-size: 13px; }
+
+  /* TOAST */
+  .toast {
+    position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
+    background: #1A1A16; color: #fff; font-size: 13px;
+    padding: 10px 20px; border-radius: 8px; z-index: 100;
+    opacity: 0; transition: opacity 0.2s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+
+  .dir-badge {
+    font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase;
+    padding: 2px 7px; border-radius: 4px; font-weight: 500;
+  }
+  .dir-h2a { background: var(--info-bg); color: var(--info-text); }
+  .dir-a2h { background: var(--gold-dim); color: var(--gold); }
+  .dir-tour { background: var(--success-bg); color: var(--success-text); }
+
+  /* MOBILE */
+  @media (max-width: 640px) {
+    html, body { overflow-x: hidden; max-width: 100vw; }
+    .tab-switcher { padding: 16px 12px 0; }
+    .tab-group { flex-wrap: wrap; justify-content: center; }
+    .tab { padding: 8px 14px; font-size: 12px; }
+
+    .container { padding: 16px 14px 60px; }
+    .page-header { padding: 20px 14px 0; flex-wrap: wrap; gap: 10px; }
+
+    .filters { flex-direction: column; align-items: stretch; }
+    .filters > div { justify-content: center; }
+    #servicos-partner-filter { width: 100%; }
+
+    .table-wrap { overflow-x: auto; }
+    .transfers-table { min-width: 640px; }
+
+    .team-grid { grid-template-columns: 1fr; }
+
+    .dash-kpi-grid { grid-template-columns: 1fr !important; }
+    #dash-scope, #dash-driver, #dash-vehicle { width: 100%; min-width: 0 !important; }
+    #dash-period-label { min-width: 0 !important; }
+
+    .dir-toggle, .form-row, .form-grid-2 { grid-template-columns: 1fr !important; }
+
+    /* modal padding tightened on small screens */
+    #service-modal > div, #new-service-modal > div, #partner-modal > div, #view-service-modal > div { padding: 18px !important; }
+    #vm-details { grid-template-columns: 1fr !important; }
+
+    /* CALENDAR */
+    .cal-grid-wrap { padding: 0 6px 24px !important; }
+    .cal-weekday-row, .cal-days-grid { gap: 2px !important; width: 100%; }
+    .cal-weekday { font-size: 9px !important; padding: 4px 0 !important; min-width: 0; }
+    .cal-day-cell { min-height: 60px !important; padding: 3px 2px !important; border-radius: 5px !important; min-width: 0; overflow: hidden; box-sizing: border-box; }
+    .cal-day-num { font-size: 10px !important; margin-bottom: 2px !important; }
+    .cal-event {
+      font-size: 10px !important; padding: 1px 3px !important;
+      white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important;
+    }
+    .cal-event-icons { display: none !important; }
+    #page-calendario .page-header > div { gap: 8px !important; }
+    #page-calendario .page-header button { padding: 4px 9px !important; }
+    #cal-title { font-size: 13px !important; min-width: 120px !important; }
+  }
+</style>
+<link rel="stylesheet" href="/turismo-gestor/tema.css" />
+</head>
+<body>
+<div class="aviso-proto"><b>Protótipo.</b> Dados fictícios. As alterações ficam só neste separador e nada é enviado. <button onclick="reporSimulacao()">Repor simulação</button></div>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="logo-wrap">
+    <div class="logo-divider"></div>
+    <span class="logo-text">Transfers</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:12px;">
+    <span class="topbar-badge">Gestão de Frota</span>
+  </div>
+</div>
+
+<!-- TAB SWITCHER -->
+<div class="tab-switcher">
+  <div class="tab-group">
+    <button class="tab active" onclick="switchTab('servicos')">Serviços</button>
+    <button class="tab" onclick="switchTab('equipa')">Motoristas</button>
+    <button class="tab" onclick="switchTab('calendario')">Calendário</button>
+    <button class="tab" onclick="switchTab('parceiros')">Parceiros</button>
+    <button class="tab" onclick="switchTab('dashboard')">Dashboard</button>
+  </div>
+</div>
+
+<!-- SERVIÇOS -->
+<div id="page-servicos" class="page active">
+  <div class="page-header" style="justify-content:space-between;">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div class="page-header-icon">🗓️</div>
+      <div>
+        <div class="page-header-title">Serviços</div>
+        <div class="page-header-sub">Todos os pedidos de transfer</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <button class="btn-add" onclick="openNewServiceModal()">+ Novo Serviço</button>
+      <button class="btn-add" onclick="openImportModal()" style="background:transparent;border:1.5px solid var(--gold);color:var(--gold);">📥 Importar Excel</button>
+    </div>
+  </div>
+  <div class="container">
+    <div class="filters" id="filters" style="justify-content:space-between;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="filter-btn active" onclick="setFilter('pendente', this)">Pendentes</button>
+        <button class="filter-btn" onclick="setFilter('todos', this)">Todos</button>
+        <button class="filter-btn" onclick="setFilter('confirmado', this)">Confirmados</button>
+        <button class="filter-btn" onclick="setFilter('por-faturar', this)">Por Faturar</button>
+        <button class="filter-btn" onclick="setFilter('concluido', this)">Concluídos</button>
+        <button class="filter-btn" onclick="setFilter('cancelado', this)">Cancelados</button>
+        <button class="filter-btn" id="premium-filter-btn" onclick="setPremiumFilter(this)" style="border-color:var(--gold);color:var(--gold);">⭐ Premium</button>
+      </div>
+      <select class="add-input" id="servicos-partner-filter" onchange="setServicosPartnerFilter(this.value)" style="min-width:180px;">
+        <option value="todos">Todos os parceiros</option>
+      </select>
+    </div>
+    <div class="table-wrap">
+      <table class="transfers-table">
+        <thead>
+          <tr>
+            <th>Cliente / Parceiro</th>
+            <th>Percurso</th>
+            <th>Veículo</th>
+            <th>Data & Hora</th>
+          </tr>
+        </thead>
+        <tbody id="transfers-tbody">
+          <tr><td colspan="4" class="empty">A carregar…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- EQUIPA -->
+<div id="page-equipa" class="page">
+  <div class="page-header" style="justify-content:space-between;align-items:center;">
+    <div style="display:flex;align-items:center;gap:16px;">
+      <div class="page-header-icon">👥</div>
+      <div>
+        <div class="page-header-title">Motoristas</div>
+        <div class="page-header-sub">Equipa e frota</div>
+      </div>
+    </div>
+    <button class="btn-add" onclick="addDriver()">＋ Novo motorista</button>
+  </div>
+  <div class="container">
+    <div class="team-card">
+    <div class="team-card-header">
+      <span class="team-card-title">Motoristas</span>
+      <span style="font-size:12px;color:var(--muted)">👆 clica numa linha para editar</span>
+    </div>
+    <div style="overflow-x:auto">
+      <table style="width:100%;border-collapse:collapse">
+        <thead>
+          <tr>
+            <th style="text-align:left;padding:10px 14px;font-size:11px;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--border)">Nome</th>
+            <th style="text-align:left;padding:10px 14px;font-size:11px;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--border)">Regularidade</th>
+            <th style="text-align:left;padding:10px 14px;font-size:11px;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--border)">Contacto</th>
+            <th style="text-align:left;padding:10px 14px;font-size:11px;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--border)">Carro</th>
+          </tr>
+        </thead>
+        <tbody id="drivers-list">
+          <tr><td colspan="4" style="padding:20px;text-align:center;color:var(--muted)">A carregar…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  </div>
+</div>
+
+<!-- CALENDÁRIO -->
+<div id="page-calendario" class="page">
+  <div class="page-header">
+    <div style="display:flex;align-items:center;gap:16px;">
+      <button onclick="calPrev()" style="background:none;border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;">‹</button>
+      <span id="cal-title" style="font-size:15px;font-weight:600;min-width:160px;text-align:center;"></span>
+      <button onclick="calNext()" style="background:none;border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;">›</button>
+    </div>
+  </div>
+  <div id="cal-grid" class="cal-grid-wrap" style="padding:0 24px 24px;"></div>
+</div>
+
+<!-- PARCEIROS -->
+<div id="page-parceiros" class="page">
+  <div class="page-header">
+    <div class="page-header-icon">🏨</div>
+    <div>
+      <div class="page-header-title">Parceiros</div>
+      <div class="page-header-sub">Hotéis e outros parceiros</div>
+    </div>
+  </div>
+  <div style="padding:24px;max-width:680px;margin:0 auto;display:flex;flex-direction:column;gap:20px;">
+
+    <!-- Lista -->
+    <div class="team-card">
+      <div class="team-card-header">
+        <span class="team-card-title">Hotéis parceiros</span>
+      </div>
+      <div class="team-card-body" id="partners-list">
+        <div class="empty">A carregar…</div>
+      </div>
+    </div>
+
+    <!-- Adicionar -->
+    <div class="team-card" style="padding:20px;">
+      <div style="font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);margin-bottom:14px;">Novo parceiro</div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <input class="add-input" id="new-partner-name" placeholder="Nome do hotel" style="flex:1;" />
+        <button class="btn-add" onclick="addPartner()">Adicionar</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;margin-top:8px;">
+        <input type="checkbox" id="new-partner-premium" checked style="accent-color:var(--gold);width:16px;height:16px;cursor:pointer;" />
+        <label for="new-partner-premium" style="font-size:13px;cursor:pointer;">Parceiro ⭐ premium</label>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div id="page-dashboard" class="page">
+  <div class="page-header">
+    <div class="page-header-icon">📊</div>
+    <div>
+      <div class="page-header-title">Dashboard</div>
+      <div class="page-header-sub">Faturação e comissões</div>
+    </div>
+  </div>
+  <div style="padding:24px;max-width:1100px;margin:0 auto;">
+
+    <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:20px;">
+      <div style="display:flex;gap:8px;">
+        <button class="filter-btn active" id="dash-period-semanal" onclick="setDashPeriod('semanal')">Semanal</button>
+        <button class="filter-btn" id="dash-period-mensal" onclick="setDashPeriod('mensal')">Mensal</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <button onclick="dashPrev()" style="background:none;border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;">‹</button>
+        <span id="dash-period-label" style="font-size:14px;font-weight:600;min-width:180px;text-align:center;"></span>
+        <button onclick="dashNext()" style="background:none;border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;">›</button>
+      </div>
+      <select class="add-input" id="dash-scope" onchange="setDashScope(this.value)" style="min-width:200px;">
+        <option value="geral">Todos os parceiros</option>
+      </select>
+      <select class="add-input" id="dash-driver" onchange="setDashDriver(this.value)" style="min-width:180px;">
+        <option value="todos">Todos os motoristas</option>
+      </select>
+      <select class="add-input" id="dash-vehicle" onchange="setDashVehicle(this.value)" style="min-width:180px;">
+        <option value="todos">Todas as viaturas</option>
+      </select>
+    </div>
+
+    <div class="dash-kpi-grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:24px;">
+      <div class="team-card" style="padding:18px 20px;">
+        <div style="font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px;">Valor faturado</div>
+        <div style="font-size:26px;font-weight:600;" id="dash-total-revenue">€0.00</div>
+      </div>
+      <div class="team-card" style="padding:18px 20px;">
+        <div style="font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px;">Comissão parceiro</div>
+        <div style="font-size:26px;font-weight:600;color:#6ee7b7;" id="dash-total-partner">€0.00</div>
+      </div>
+      <div class="team-card" style="padding:18px 20px;">
+        <div style="font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px;">Comissão Vianta</div>
+        <div style="font-size:26px;font-weight:600;color:var(--gold);" id="dash-total-vianta">€0.00</div>
+      </div>
+    </div>
+
+    <div style="display:flex;justify-content:flex-end;margin-bottom:10px;">
+      <button class="btn-add" onclick="exportDashboardExcel()">Exportar Excel</button>
+    </div>
+
+    <div class="table-wrap">
+      <table class="transfers-table" id="dash-table">
+        <thead id="dash-table-head"></thead>
+        <tbody id="dash-table-body"></tbody>
+      </table>
+    </div>
+
+  </div>
+</div>
+
+<!-- IMPORT MODAL -->
+<div id="import-modal" onclick="if(event.target===this)closeImportModal()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:100;align-items:center;justify-content:center;">
+  <div style="background:var(--bg);border-radius:var(--radius-lg);width:540px;max-width:92vw;max-height:90vh;overflow-y:auto;padding:24px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
+      <div style="font-size:16px;font-weight:600;">Importar serviços (Excel)</div>
+      <button onclick="closeImportModal()" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--muted);line-height:1;">×</button>
+    </div>
+
+    <div>
+      <div class="section-label">1. Selecionar ficheiro</div>
+      <div style="border:2px dashed var(--border);border-radius:var(--radius-lg);padding:32px;text-align:center;cursor:pointer;transition:border-color 0.15s;background:var(--surface);" onclick="document.getElementById('import-file-input').click()" id="import-dropzone">
+        <div style="font-size:36px;margin-bottom:8px;">📄</div>
+        <div style="font-size:14px;font-weight:500;">Clique para selecionar o ficheiro Excel</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:4px;">.xlsx do parceiro</div>
+        <div id="import-file-name" style="display:none;margin-top:10px;font-size:13px;font-weight:500;color:var(--gold);"></div>
+      </div>
+      <input type="file" id="import-file-input" accept=".xlsx" style="display:none" onchange="onImportFileSelected()" />
+
+      <div class="section-label" style="margin-top:20px;">2. Parceiro</div>
+      <div class="form-group" style="margin-top:0;">
+        <label>Seleciona o parceiro <span class="req">*</span></label>
+        <select class="add-input" id="import-partner" onchange="onImportPartnerChange()" style="width:100%;"></select>
+      </div>
+
+      <div id="import-preview" style="display:none;margin-top:16px;">
+        <div class="section-label" style="margin-top:0;">3. Pré-visualização</div>
+        <div style="background:var(--surface);border-radius:var(--radius);padding:12px 16px;border:1px solid var(--border);">
+          <div id="import-preview-count" style="font-size:14px;font-weight:500;"></div>
+          <div id="import-preview-dupes" style="font-size:12px;color:var(--muted);margin-top:4px;"></div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:22px;">
+        <button onclick="closeImportModal()" style="background:transparent;border:1px solid var(--border);color:var(--text);border-radius:8px;padding:9px 16px;cursor:pointer;font-family:inherit;font-size:13px;">Cancelar</button>
+        <button class="btn-add" id="import-confirm-btn" onclick="confirmImport()" style="display:none;">Importar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BATCH ASSIGN MODAL -- abrir depois de importar -->
+<div id="batch-assign-modal" onclick="if(event.target===this)closeBatchAssignModal()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:100;align-items:flex-start;justify-content:center;">
+  <div style="background:var(--bg);border-radius:var(--radius-lg);width:90vw;max-width:1100px;max-height:88vh;overflow-y:auto;padding:24px;margin-top:20px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <div style="font-size:16px;font-weight:600;" id="batch-title">Serviços importados</div>
+      <button onclick="closeBatchAssignModal()" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--muted);line-height:1;">×</button>
+    </div>
+
+    <div style="font-size:12px;color:var(--muted);margin-bottom:14px;" id="batch-subtitle"></div>
+
+    <div class="table-wrap">
+      <table class="transfers-table">
+        <thead>
+          <tr><th>Cliente</th><th>Percurso</th><th>Data & Hora</th><th>Preço</th><th>Motorista recebe</th><th>Motorista</th><th>Viatura</th><th></th></tr>
+        </thead>
+        <tbody id="batch-tbody"></tbody>
+      </table>
+    </div>
+
+    <div style="display:flex;gap:8px;justify-content:space-between;margin-top:14px;">
+      <span id="batch-progress" style="font-size:12px;color:var(--muted);"></span>
+      <div style="display:flex;gap:8px;">
+        <button onclick="saveBatchAssign()" style="background:var(--gold);border:none;color:var(--bg);border-radius:8px;padding:9px 16px;cursor:pointer;font-family:inherit;font-size:13px;font-weight:600;">Guardar todos</button>
+        <button onclick="closeBatchAssignModal()" style="background:transparent;border:1px solid var(--border);color:var(--text);border-radius:8px;padding:9px 16px;cursor:pointer;font-family:inherit;font-size:13px;">Fechar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- NEW SERVICE MODAL -->
+<div id="new-service-modal" onclick="if(event.target===this)closeNewServiceModal()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:100;align-items:center;justify-content:center;">
+  <div style="background:var(--bg);border-radius:var(--radius-lg);width:560px;max-width:92vw;max-height:90vh;overflow-y:auto;padding:24px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
+      <div style="font-size:16px;font-weight:600;">Novo Serviço</div>
+      <button onclick="closeNewServiceModal()" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--muted);line-height:1;">×</button>
+    </div>
+
+    <div class="svc-form">
+
+      <div class="section-label">Tipo de serviço</div>
+      <div class="dir-toggle" style="grid-template-columns:1fr 1fr;">
+        <button type="button" class="dir-btn selected" id="ns-btn-type-transfer" onclick="setNsServiceType('transfer')">
+          <span class="dir-icon">🚗</span>
+          <span class="dir-label">Transfer</span>
+        </button>
+        <button type="button" class="dir-btn" id="ns-btn-type-tour" onclick="setNsServiceType('tour')">
+          <span class="dir-icon">🗺️</span>
+          <span class="dir-label">Tour</span>
+        </button>
+      </div>
+
+      <div class="section-label">Parceiro</div>
+      <div class="form-group" style="margin-top:0;">
+        <label>Parceiro <span class="req">*</span></label>
+        <select id="ns-partner" onchange="onNsPartnerChange()"></select>
+      </div>
+
+      <div id="ns-dir-section">
+        <div class="section-label">Direção do transfer</div>
+        <div class="dir-toggle" style="grid-template-columns:1fr 1fr 1fr;">
+          <button type="button" class="dir-btn selected" id="ns-btn-h2a" onclick="setNsDir('h2a')">
+            <span class="dir-icon">🏨 → ✈️</span>
+            <span class="dir-label">Hotel → Aeroporto</span>
+          </button>
+          <button type="button" class="dir-btn" id="ns-btn-a2h" onclick="setNsDir('a2h')">
+            <span class="dir-icon">✈️ → 🏨</span>
+            <span class="dir-label">Aeroporto → Hotel</span>
+          </button>
+          <button type="button" class="dir-btn" id="ns-btn-custom" onclick="setNsDir('custom')">
+            <span class="dir-icon">📍 → 📍</span>
+            <span class="dir-label">Personalizado</span>
+          </button>
+        </div>
+        <div class="route-pill" id="ns-route-pill-fixed">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--gold);flex-shrink:0"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <span id="ns-route-text"><strong id="ns-route-partner-name">—</strong> → Aeroporto de Lisboa</span>
+        </div>
+        <div class="form-row" id="ns-route-custom-fields" style="display:none;">
+          <div class="form-group" style="margin:0;">
+            <label>Partida <span class="req">*</span></label>
+            <input type="text" id="ns-origin" placeholder="ex. Sintra" />
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label>Destino <span class="req">*</span></label>
+            <input type="text" id="ns-destination" placeholder="ex. Cascais" />
+          </div>
+        </div>
+      </div>
+
+      <div id="ns-tour-route-section" style="display:none;">
+        <div class="section-label">Percurso do tour</div>
+        <div class="form-group" style="margin-top:0;">
+          <label>Local de pickup <span class="req">*</span></label>
+          <input type="text" id="ns-tour-pickup" placeholder="ex. Hotel Onyria" />
+        </div>
+        <div class="form-group">
+          <label>Destino <span class="req">*</span></label>
+          <input type="text" id="ns-tour-destination" placeholder="ex. Sintra" />
+        </div>
+        <div class="form-group">
+          <label>Local de drop off <span class="req">*</span></label>
+          <input type="text" id="ns-tour-dropoff" placeholder="ex. Hotel Onyria" />
+        </div>
+      </div>
+
+      <div class="section-label">Cliente</div>
+      <div class="form-group" style="margin-top:0;">
+        <label>Nome completo <span class="req">*</span></label>
+        <input type="text" id="ns-name" placeholder="ex. João Silva" />
+      </div>
+      <div class="form-group">
+        <label id="ns-phone-label">Telemóvel do cliente</label>
+        <input type="tel" id="ns-phone" placeholder="ex. +351 912 345 678" />
+      </div>
+      <div class="form-row">
+        <div class="form-group" style="margin:0;">
+          <label>Nº de adultos <span class="req">*</span></label>
+          <input type="number" id="ns-adults" min="0" max="8" placeholder="1" oninput="autoNsCarType()" />
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label>Nº de crianças</label>
+          <input type="number" id="ns-children" min="0" max="8" placeholder="0" oninput="autoNsCarType(); toggleNsChildAges();" />
+        </div>
+      </div>
+      <div class="form-row" style="margin-top:10px;">
+        <div class="form-group" style="margin:0;">
+          <label>Bagagens</label>
+          <input type="number" id="ns-luggage" min="0" placeholder="0" />
+        </div>
+        <div></div>
+      </div>
+      <div class="checkbox-row" onclick="document.getElementById('ns-child-seat').click()">
+        <input type="checkbox" id="ns-child-seat" onclick="event.stopPropagation()" oninput="toggleNsChildAges()" />
+        <label for="ns-child-seat">Precisa de cadeirinha de criança</label>
+      </div>
+      <div id="ns-child-ages-wrap" style="display:none;margin-top:10px;">
+        <div class="section-label" style="margin-top:0;">Idade da(s) criança(s) <span class="req">*</span></div>
+        <div id="ns-child-ages-inputs" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+      </div>
+
+      <div class="section-label">Tipo de veículo</div>
+      <div class="dir-toggle" style="grid-template-columns:1fr 1fr;">
+        <button type="button" class="dir-btn selected" id="ns-btn-sedan" onclick="setNsCarType('sedan')">
+          <span class="dir-icon">🚗</span>
+          <span class="dir-label">Sedan</span>
+        </button>
+        <button type="button" class="dir-btn" id="ns-btn-van" onclick="setNsCarType('van')">
+          <span class="dir-icon">🚐</span>
+          <span class="dir-label">Van</span>
+        </button>
+      </div>
+
+      <div class="section-label">Pagamento</div>
+      <div class="dir-toggle" style="grid-template-columns:1fr 1fr;">
+        <button type="button" class="dir-btn selected" id="ns-btn-pay-driver" onclick="setNsPayment('driver')">
+          <span class="dir-icon">🙋</span>
+          <span class="dir-label">Pagamento ao motorista</span>
+        </button>
+        <button type="button" class="dir-btn" id="ns-btn-pay-hotel" onclick="setNsPayment('hotel')">
+          <span class="dir-icon">🏨</span>
+          <span class="dir-label">Pagamento ao hotel</span>
+        </button>
+      </div>
+
+      <div id="ns-flight-section">
+        <div class="section-label">Voo (opcional)</div>
+        <div class="form-row" style="margin-top:0;">
+          <div class="form-group" style="margin:0;">
+            <label id="ns-flight-label">Nº de voo</label>
+            <input type="text" id="ns-flight" placeholder="ex. TP1234" />
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label>Hora de chegada estimada</label>
+            <input type="time" id="ns-arrival" />
+          </div>
+        </div>
+      </div>
+
+
+      <div class="section-label">Horário</div>
+      <div class="form-row" id="ns-datetime-row" style="margin-top:0;">
+        <div class="form-group" style="margin:0;">
+          <label>Data <span class="req">*</span></label>
+          <input type="date" id="ns-date" />
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label id="ns-time-label">Hora de recolha <span class="req">*</span></label>
+          <input type="time" id="ns-time" />
+        </div>
+        <div class="form-group" id="ns-tour-arrival-wrap" style="margin:0;display:none;">
+          <label id="ns-tour-arrival-label">Hora de fim</label>
+          <input type="time" id="ns-tour-arrival" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Notas</label>
+        <textarea id="ns-notes" placeholder="Informação adicional…"></textarea>
+      </div>
+
+    </div>
+
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:22px;">
+      <button onclick="closeNewServiceModal()" style="background:transparent;border:1px solid var(--border);color:var(--text);border-radius:8px;padding:9px 16px;cursor:pointer;font-family:inherit;font-size:13px;">Cancelar</button>
+      <button class="btn-add" id="ns-save-btn" onclick="saveNewService()">Criar serviço</button>
+    </div>
+  </div>
+</div>
+
+<!-- SERVICE VIEW MODAL (read-only, used by calendar clicks) -->
+<div id="view-service-modal" onclick="if(event.target===this)closeViewServiceModal()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:100;align-items:center;justify-content:center;">
+  <div style="background:var(--bg);border-radius:var(--radius-lg);width:520px;max-width:92vw;max-height:88vh;overflow-y:auto;padding:24px;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;">
+      <div>
+        <div style="font-size:17px;font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span id="vm-name"></span>
+          <span id="vm-payment-tag"></span>
+        </div>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px;" id="vm-subtitle"></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span class="badge" id="vm-status-badge"></span>
+        <button onclick="closeViewServiceModal()" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--muted);line-height:1;">×</button>
+      </div>
+    </div>
+
+    <div id="vm-details" style="display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;font-size:13px;margin-bottom:20px;"></div>
+
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button onclick="closeViewServiceModal()" style="background:transparent;border:1px solid var(--border);color:var(--text);border-radius:8px;padding:9px 16px;cursor:pointer;font-family:inherit;font-size:13px;">Fechar</button>
+      <button onclick="editFromViewModal()" style="background:transparent;border:1px solid var(--border);color:var(--text);border-radius:8px;padding:9px 16px;cursor:pointer;font-family:inherit;font-size:13px;">Editar</button>
+      <button class="btn-add" id="vm-copy-btn" onclick="copyDriverMessage()">📋 Copiar p/ motorista</button>
+    </div>
+  </div>
+</div>
+
+<!-- SERVICE DETAIL MODAL -->
+<div id="service-modal" onclick="if(event.target===this)closeServiceModal()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:100;align-items:center;justify-content:center;">
+  <div style="background:var(--bg);border-radius:var(--radius-lg);width:560px;max-width:92vw;max-height:88vh;overflow-y:auto;padding:24px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
+      <div>
+        <div style="font-size:16px;font-weight:600;" id="sm-title">Serviço</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px;" id="sm-subtitle"></div>
+      </div>
+      <button onclick="closeServiceModal()" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--muted);line-height:1;">×</button>
+    </div>
+
+    <div style="margin-bottom:20px;padding-bottom:18px;border-bottom:1px solid var(--border);">
+      <div style="font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;">Cliente</div>
+      <div class="form-grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+        <div class="form-group" style="margin:0;">
+          <label>Nome</label>
+          <input class="add-input" id="sm-name" style="width:100%;" />
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label>Telemóvel</label>
+          <input class="add-input" type="tel" id="sm-phone" style="width:100%;" />
+        </div>
+      </div>
+
+      <div style="font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;">Percurso e horário</div>
+      <div class="form-group" style="margin-top:0;margin-bottom:12px;">
+        <label>Tipo de serviço</label>
+        <select class="add-input" id="sm-service-type" style="width:100%;" onchange="toggleSmServiceType()">
+          <option value="transfer">Transfer</option>
+          <option value="tour">Tour</option>
+        </select>
+      </div>
+
+      <div id="sm-transfer-route-section" style="margin-bottom:12px;">
+        <div class="form-group" style="margin-top:0;">
+          <label>Direção</label>
+          <select class="add-input" id="sm-dir" style="width:100%;" onchange="toggleSmCustomRoute()">
+            <option value="h2a">Hotel → Aeroporto</option>
+            <option value="a2h">Aeroporto → Hotel</option>
+            <option value="custom">Personalizado</option>
+          </select>
+        </div>
+        <div class="form-row" id="sm-custom-route-fields" style="display:none;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;">
+          <div class="form-group" style="margin:0;">
+            <label>Partida</label>
+            <input class="add-input" id="sm-origin" style="width:100%;" />
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label>Destino</label>
+            <input class="add-input" id="sm-destination" style="width:100%;" />
+          </div>
+        </div>
+      </div>
+
+      <div id="sm-tour-route-section" style="display:none;margin-bottom:12px;">
+        <div class="form-group" style="margin-top:0;">
+          <label>Local de pickup</label>
+          <input class="add-input" id="sm-tour-pickup" style="width:100%;" />
+        </div>
+        <div class="form-group">
+          <label>Destino</label>
+          <input class="add-input" id="sm-tour-destination" style="width:100%;" />
+        </div>
+        <div class="form-group">
+          <label>Local de drop off</label>
+          <input class="add-input" id="sm-dropoff" style="width:100%;" />
+        </div>
+      </div>
+
+      <div class="form-row" id="sm-datetime-row" style="grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+        <div class="form-group" style="margin:0;">
+          <label>Data</label>
+          <input class="add-input" type="date" id="sm-date" style="width:100%;" />
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label id="sm-time-label">Hora</label>
+          <input class="add-input" type="time" id="sm-time" style="width:100%;" />
+        </div>
+        <div class="form-group" id="sm-tour-arrival-wrap" style="margin:0;display:none;">
+          <label>Hora de fim</label>
+          <input class="add-input" type="time" id="sm-tour-arrival" style="width:100%;" />
+        </div>
+      </div>
+
+      <div style="font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;">Passageiros e bagagem</div>
+      <div class="form-grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+        <div class="form-group" style="margin:0;">
+          <label>Adultos</label>
+          <input class="add-input" type="number" min="0" id="sm-adults" style="width:100%;" />
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label>Crianças</label>
+          <input class="add-input" type="number" min="0" id="sm-children" style="width:100%;" />
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label>Bagagens</label>
+          <input class="add-input" type="number" min="0" id="sm-luggage" style="width:100%;" />
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label>Tipo de veículo</label>
+          <select class="add-input" id="sm-cartype" style="width:100%;">
+            <option value="sedan">Sedan</option>
+            <option value="van">Van</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+        <input type="checkbox" id="sm-child-seat" onchange="toggleSmChildAges()" />
+        <label for="sm-child-seat" style="font-size:13px;cursor:pointer;">Precisa de cadeirinha de criança</label>
+      </div>
+      <div class="form-group" id="sm-child-ages-wrap" style="margin:0 0 12px;display:none;">
+        <label>Idade(s) da(s) criança(s)</label>
+        <input class="add-input" id="sm-child-ages" style="width:100%;" placeholder="ex. 3, 7" />
+      </div>
+
+      <div style="font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;">Voo e pagamento</div>
+      <div class="form-grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+        <div class="form-group" id="sm-flight-wrap" style="margin:0;">
+          <label>Nº de voo</label>
+          <input class="add-input" id="sm-flight" style="width:100%;" />
+        </div>
+        <div class="form-group" id="sm-arrival-wrap" style="margin:0;">
+          <label>Hora de chegada</label>
+          <input class="add-input" type="time" id="sm-arrival" style="width:100%;" />
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label>Pagamento</label>
+          <select class="add-input" id="sm-payment" style="width:100%;">
+            <option value="driver">Ao motorista</option>
+            <option value="hotel">Ao hotel</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group" style="margin:0;">
+        <label>Notas</label>
+        <textarea class="add-input" id="sm-notes" style="width:100%;min-height:60px;resize:vertical;"></textarea>
+      </div>
+    </div>
+
+    <div style="font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;">Gestão do serviço</div>
+    <div class="form-grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+      <div class="form-group" style="margin:0;">
+        <label>Motorista</label>
+        <select class="add-input" id="sm-driver" style="width:100%;">
+          <option value="">— motorista —</option>
+        </select>
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label>Viatura</label>
+        <select class="add-input" id="sm-vehicle" style="width:100%;">
+          <option value="">— viatura —</option>
+        </select>
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label>Estado</label>
+        <select class="add-input" id="sm-status" style="width:100%;">
+          <option value="pendente">Pendente</option>
+          <option value="confirmado">Confirmado</option>
+          <option value="por-faturar">Por Faturar</option>
+          <option value="concluido">Concluído</option>
+          <option value="cancelado">Cancelado</option>
+        </select>
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label>Preço (€)</label>
+        <input class="add-input" type="number" min="0" step="0.01" id="sm-price" style="width:100%;" placeholder="0.00" />
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label>Motorista recebe (€)</label>
+        <input class="add-input" type="number" min="0" step="0.01" id="sm-driver-payout" style="width:100%;" placeholder="0.00" />
+      </div>
+    </div>
+
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:22px;">
+      <button onclick="closeServiceModal()" style="background:transparent;border:1px solid var(--border);color:var(--text);border-radius:8px;padding:9px 16px;cursor:pointer;font-family:inherit;font-size:13px;">Cancelar</button>
+      <button class="btn-add" id="sm-save-btn" onclick="saveServiceModal()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- PARTNER EDIT MODAL -->
+<!-- MODAL MOTORISTA -->
+<div id="driver-modal" onclick="if(event.target===this)closeDriverModal()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:100;align-items:center;justify-content:center;">
+  <div style="background:var(--bg);border-radius:var(--radius-lg);width:660px;max-width:94vw;max-height:88vh;overflow-y:auto;padding:24px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
+      <div style="font-size:16px;font-weight:600;" id="dm-title">Motorista</div>
+      <button onclick="closeDriverModal()" style="background:none;border:none;font-size:22px;cursor:pointer;color:var(--muted);">&times;</button>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+      <div><label style="font-size:11px;text-transform:uppercase;color:var(--muted);font-weight:600">Nome</label><input class="add-input" id="dm-name" style="width:100%;margin-top:4px" /></div>
+      <div><label style="font-size:11px;text-transform:uppercase;color:var(--muted);font-weight:600">Contacto</label><input class="add-input" id="dm-phone" style="width:100%;margin-top:4px" /></div>
+      <div><label style="font-size:11px;text-transform:uppercase;color:var(--muted);font-weight:600">Regularidade</label>
+        <select class="add-input" id="dm-category" style="width:100%;margin-top:4px">
+          <option>Ocasional</option><option>Vianta</option><option>Fixo</option><option>Regular</option>
+        </select></div>
+      <div><label style="font-size:11px;text-transform:uppercase;color:var(--muted);font-weight:600">Residência</label><input class="add-input" id="dm-residence" style="width:100%;margin-top:4px" /></div>
+      <div><label style="font-size:11px;text-transform:uppercase;color:var(--muted);font-weight:600">Tipo de veículo</label>
+        <select class="add-input" id="dm-vtype" style="width:100%;margin-top:4px">
+          <option value="">—</option><option>Sedan</option><option>Luxury</option><option>Luxury/XL</option><option>Monovolume</option><option>Van</option>
+        </select></div>
+      <div><label style="font-size:11px;text-transform:uppercase;color:var(--muted);font-weight:600">Cor</label><input class="add-input" id="dm-color" style="width:100%;margin-top:4px" /></div>
+      <div><label style="font-size:11px;text-transform:uppercase;color:var(--muted);font-weight:600">Carro</label><input class="add-input" id="dm-car" style="width:100%;margin-top:4px" /></div>
+      <div><label style="font-size:11px;text-transform:uppercase;color:var(--muted);font-weight:600">Matrícula</label><input class="add-input" id="dm-plate" style="width:100%;margin-top:4px" /></div>
+    </div>
+    <div style="margin-bottom:12px"><label style="font-size:11px;text-transform:uppercase;color:var(--muted);font-weight:600">Notas</label><input class="add-input" id="dm-notes" style="width:100%;margin-top:4px" /></div>
+    <div style="background:rgba(127,127,127,0.06);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:14px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <label style="font-size:11px;text-transform:uppercase;color:var(--muted);font-weight:600">Horários de trabalho (dias diferentes → horários diferentes)</label>
+        <button class="btn-add" onclick="addScheduleRow()" style="padding:4px 10px;font-size:12px">＋ Horário</button>
+      </div>
+      <div id="dm-schedules"></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <label style="font-size:13px;display:flex;align-items:center;gap:6px"><input type="checkbox" id="dm-active" checked /> Ativo</label>
+      <div style="display:flex;gap:8px">
+        <button class="btn-remove" onclick="removeDriverModal()">Desativar</button>
+        <button class="btn-add" id="dm-save-btn" onclick="saveDriverModal()">Guardar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="partner-modal" onclick="if(event.target===this)closePartnerModal()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:100;align-items:center;justify-content:center;">
+  <div style="background:var(--bg);border-radius:var(--radius-lg);width:520px;max-width:92vw;max-height:85vh;overflow-y:auto;padding:24px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
+      <div style="font-size:16px;font-weight:600;">Editar parceiro</div>
+      <button onclick="closePartnerModal()" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--muted);line-height:1;">×</button>
+    </div>
+
+    <div class="form-group">
+      <label>Nome do parceiro</label>
+      <input class="add-input" id="pm-name" style="width:100%;" />
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;margin-top:10px;">
+      <input type="checkbox" id="pm-premium" style="accent-color:var(--gold);width:16px;height:16px;cursor:pointer;" />
+      <label for="pm-premium" style="font-size:13px;cursor:pointer;">Parceiro ⭐ premium</label>
+    </div>
+
+    <div style="font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);margin:20px 0 10px;">Preços dos serviços (€)</div>
+    <div class="form-grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+      <div class="form-group" style="margin:0;">
+        <label>Hotel → Aeroporto (Sedan)</label>
+        <input class="add-input" type="number" min="0" step="0.01" id="pm-price-h2a-sedan" style="width:100%;" placeholder="0.00" />
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label>Hotel → Aeroporto (Van)</label>
+        <input class="add-input" type="number" min="0" step="0.01" id="pm-price-h2a-van" style="width:100%;" placeholder="0.00" />
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label>Aeroporto → Hotel (Sedan)</label>
+        <input class="add-input" type="number" min="0" step="0.01" id="pm-price-a2h-sedan" style="width:100%;" placeholder="0.00" />
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label>Aeroporto → Hotel (Van)</label>
+        <input class="add-input" type="number" min="0" step="0.01" id="pm-price-a2h-van" style="width:100%;" placeholder="0.00" />
+      </div>
+    </div>
+
+    <div style="font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);margin:20px 0 10px;">Comissão</div>
+    <div class="form-group" style="margin:0;">
+      <label>Comissão do parceiro (%)</label>
+      <input class="add-input" type="number" min="0" max="100" step="0.1" id="pm-commission" style="width:100%;" placeholder="ex. 15" />
+      <div style="font-size:11px;color:var(--muted);margin-top:4px;">% do preço de cada serviço que fica para o parceiro. O restante é a comissão da Vianta.</div>
+    </div>
+
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:22px;">
+      <button onclick="closePartnerModal()" style="background:transparent;border:1px solid var(--border);color:var(--text);border-radius:8px;padding:9px 16px;cursor:pointer;font-family:inherit;font-size:13px;">Cancelar</button>
+      <button class="btn-add" id="pm-save-btn" onclick="savePartnerModal()">Guardar</button>
+    </div>
+
+    <div style="border-top:1px solid var(--border);margin-top:22px;padding-top:16px;">
+      <button class="btn-remove" onclick="removePartnerFromModal()">Remover parceiro</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// all data via Netlify Function → Google Sheets
+
+let transfers = [], drivers = [], vehicles = [], partners = [], pricing = [], currentFilter = 'pendente';
+let servicosPartnerFilter = 'todos';
+let premiumFilter = false;
+const BASE_URL = 'https://vianta-transfers.netlify.app';
+
+function fmtDate(d) {
+  if (!d) return '—';
+  const [y, m, day] = d.split('-');
+  return `${day}/${m}/${y}`;
+}
+function fmtTime(t) { return t ? t.slice(0,5) : '—'; }
+// Always resolve the partner's current name via partner_id — falls back to the
+// stored 'hotel' snapshot only for legacy transfers created before partner_id existed.
+function partnerName(t) {
+  if (t.partner_id) {
+    const p = partners.find(x => String(x.id) === String(t.partner_id));
+    if (p) return p.name;
+  }
+  return t.hotel || '—';
+}
+function isPremiumService(t) {
+  if (!t.partner_id) return false;
+  const p = partners.find(x => String(x.id) === String(t.partner_id));
+  return p && String(p.premium) === '1';
+}
+function premiumBadge(t) {
+  return isPremiumService(t) ? '<span style="display:inline-flex;align-items:center;gap:3px;"><span style="color:#D4AF37;font-size:12px;">⭐</span><span style="font-size:10px;color:#D4AF37;font-weight:500;background:rgba(212,175,55,0.12);padding:1px 6px;border-radius:4px;">PREMIUM</span></span>' : '';
+}
+function dirLabel(t) {
+  if (t.service_type === 'tour') return '<span class="dir-badge dir-tour">🗺️ ' + (t.origin||'—') + ' → ' + (t.destination||'—') + ' → ' + (t.dropoff||'—') + '</span>';
+  if (t.dir === 'custom') return '<span class="dir-badge dir-a2h">' + (t.origin||'—') + ' → ' + (t.destination||'—') + '</span>';
+  if (t.dir === 'h2a') return '<span class="dir-badge dir-h2a">Hotel → Aeroporto</span>';
+  return '<span class="dir-badge dir-a2h">Aeroporto → Hotel</span>';
+}
+
+// ── TAB ──────────────────────────────────────────
+function switchTab(t) {
+  const order = ['servicos','equipa','calendario','parceiros','dashboard'];
+  document.querySelectorAll('.tab').forEach((b, i) => b.classList.toggle('active', order[i] === t));
+  order.forEach(id => document.getElementById('page-' + id).classList.toggle('active', t === id));
+  if (t === 'calendario') renderCalendar();
+  if (t === 'dashboard') renderDashboard();
+}
+
+// ── CALENDAR ─────────────────────────────────────
+let calYear = new Date().getFullYear();
+let calMonth = new Date().getMonth();
+
+const CAL_MONTHS = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const CAL_DAYS = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+
+function calPrev() { calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; } renderCalendar(); }
+function calNext() { calMonth++; if (calMonth > 11) { calMonth = 0; calYear++; } renderCalendar(); }
+
+function statusColor(s) {
+  if (s === 'confirmado' || s === 'enviado') return '#6ee7b7';
+  if (s === 'por-faturar') return '#a5b4fc';
+  if (s === 'cancelado') return '#fca5a5';
+  if (s === 'concluido') return '#94a3b8';
+  return '#fcd34d'; // pendente / novo
+}
+function statusLabel(s) {
+  if (s === 'confirmado' || s === 'enviado') return 'Confirmado';
+  if (s === 'por-faturar') return 'Por Faturar';
+  if (s === 'cancelado') return 'Cancelado';
+  if (s === 'concluido') return 'Concluído';
+  return 'Pendente';
+}
+
+function renderCalendar() {
+  document.getElementById('cal-title').textContent = CAL_MONTHS[calMonth] + ' ' + calYear;
+
+  const firstDay = new Date(calYear, calMonth, 1).getDay();
+  const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+  const today = new Date();
+
+  // index transfers by date
+  const byDate = {};
+  transfers.forEach(t => {
+    if (!t.date || t.status === 'cancelado') return;
+    if (!byDate[t.date]) byDate[t.date] = [];
+    byDate[t.date].push(t);
+  });
+
+  let html = `<div class="cal-weekday-row" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:4px;">`;
+  CAL_DAYS.forEach(d => { html += `<div class="cal-weekday" style="text-align:center;font-size:11px;font-weight:600;color:var(--muted);padding:6px 0;">${d}</div>`; });
+  html += `</div><div class="cal-days-grid" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">`;
+
+  // empty cells before first day
+  for (let i = 0; i < firstDay; i++) html += `<div></div>`;
+
+  for (let day = 1; day <= daysInMonth; day++) {
+    const dateStr = `${calYear}-${String(calMonth+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+    const dayTransfers = (byDate[dateStr] || []).slice().sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+    const isToday = today.getFullYear() === calYear && today.getMonth() === calMonth && today.getDate() === day;
+
+    const borderStyle = isToday ? 'border:1.5px solid var(--gold);' : 'border:1px solid var(--border);';
+    html += `<div class="cal-day-cell" style="min-height:80px;border-radius:8px;padding:6px;${borderStyle}background:var(--surface);">`;
+    html += `<div class="cal-day-num" style="font-size:12px;font-weight:${isToday?'700':'500'};color:${isToday?'var(--gold)':'var(--text)'};margin-bottom:4px;">${day}</div>`;
+
+    dayTransfers.forEach(t => {
+      const color = statusColor(t.status);
+      const icon = t.service_type === 'tour' ? '🗺️' : (t.dir === 'custom' ? '📍' : (t.dir === 'a2h' ? '✈→🏨' : '🏨→✈'));
+      const carIcon = t.car_type === 'van' ? '🚐' : '🚗';
+      html += `<div title="${t.name} — ${partnerName(t)} — ${statusLabel(t.status)}" onclick="openViewServiceModal('${t.id}')" class="cal-event" style="cursor:pointer;font-size:10px;background:${color}22;color:${color};border-radius:4px;padding:2px 5px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background 0.15s;">`;
+      html += `<span class="cal-event-icons">${icon} ${carIcon} </span>${fmtTime(t.time)} ${t.name}</div>`;
+    });
+
+    html += `</div>`;
+  }
+
+  html += `</div>`;
+  document.getElementById('cal-grid').innerHTML = html;
+}
+
+// ── FILTER ───────────────────────────────────────
+function setPremiumFilter(btn) {
+  premiumFilter = !premiumFilter;
+  btn.classList.toggle('active', premiumFilter);
+  btn.textContent = premiumFilter ? '⭐ Premium' : '⭐ Premium';
+  renderTransfers();
+}
+function setServicosPartnerFilter(v) {
+  servicosPartnerFilter = v;
+  renderTransfers();
+}
+
+function populateServicosPartnerFilter() {
+  const sel = document.getElementById('servicos-partner-filter');
+  const current = sel.value;
+  sel.innerHTML = '<option value="todos">Todos os parceiros</option>' +
+    partners.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+  if ([...sel.options].some(o => o.value === current)) sel.value = current;
+}
+
+function setFilter(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('#filters .filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderTransfers();
+}
+
+// ── TOAST ────────────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+const API = '/.netlify/functions/supabase-transfers';
+
+// ── LOAD ─────────────────────────────────────────
+async function loadAll() {
+  const [tr, dr, ve, pt, pr] = await Promise.all([
+    fetch(`${API}?type=transfers`).then(r => r.json()),
+    fetch(`${API}?type=drivers`).then(r => r.json()),
+    fetch(`${API}?type=vehicles`).then(r => r.json()),
+    fetch(`${API}?type=partners`).then(r => r.json()),
+    fetch(`${API}?type=pricing`).then(r => r.json()),
+  ]);
+  transfers = Array.isArray(tr) ? tr : [];
+  drivers = Array.isArray(dr) ? dr : [];
+  vehicles = Array.isArray(ve) ? ve : [];
+  partners = Array.isArray(pt) ? pt : [];
+  pricing = Array.isArray(pr) ? pr : [];
+  populateServicosPartnerFilter();
+  renderTransfers();
+  renderDrivers();
+  renderVehicles();
+  renderPartners();
+}
+
+// ── PARTNERS ─────────────────────────────────────
+function renderPartners() {
+  const el = document.getElementById('partners-list');
+  if (!partners.length) { el.innerHTML = '<div class="empty">Sem parceiros. Adiciona o primeiro abaixo.</div>'; return; }
+  el.innerHTML = partners.map(p => `
+    <div class="team-list-item partner-row" onclick="openPartnerModal(${p.id})">
+      <div style="flex:1;min-width:0;">
+        <div class="team-item-name">${p.name}</div>
+        <div class="team-item-sub" style="display:flex;align-items:center;gap:6px;margin-top:3px;">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${BASE_URL}/?parceiro=${p.slug}</span>
+          <button onclick="event.stopPropagation();copyLink('${p.slug}')" id="copy-btn-${p.slug}" style="flex-shrink:0;background:none;border:none;color:var(--gold);cursor:pointer;font-size:11px;font-weight:500;padding:0;">Copiar</button>
+        </div>
+      </div>
+      <span style="flex-shrink:0;margin-left:12px;opacity:0.45;font-size:14px;">✏️</span>
+    </div>`).join('');
+}
+
+// ── PARTNER MODAL ─────────────────────────────────
+let editingPartnerId = null;
+
+function openPartnerModal(id) {
+  const p = partners.find(x => String(x.id) === String(id));
+  if (!p) return;
+  editingPartnerId = id;
+  const pr = pricing.find(x => String(x.id) === String(id)) || {};
+
+  document.getElementById('pm-name').value = p.name;
+  document.getElementById('pm-premium').checked = String(p.premium) === '1';
+  document.getElementById('pm-price-h2a-sedan').value = pr.price_h2a_sedan || '';
+  document.getElementById('pm-price-h2a-van').value = pr.price_h2a_van || '';
+  document.getElementById('pm-price-a2h-sedan').value = pr.price_a2h_sedan || '';
+  document.getElementById('pm-price-a2h-van').value = pr.price_a2h_van || '';
+  document.getElementById('pm-commission').value = pr.commission_percent || '';
+
+  document.getElementById('partner-modal').style.display = 'flex';
+}
+
+function closePartnerModal() {
+  document.getElementById('partner-modal').style.display = 'none';
+  editingPartnerId = null;
+}
+
+async function savePartnerModal() {
+  if (!editingPartnerId) return;
+  const id = editingPartnerId;
+  const name = document.getElementById('pm-name').value.trim();
+  if (!name) { showToast('O nome não pode ficar vazio'); return; }
+
+  const btn = document.getElementById('pm-save-btn');
+  if (btn.disabled) return; // guard against double-clicks creating duplicate rows
+  btn.disabled = true;
+  btn.textContent = 'A guardar…';
+
+  const priceBody = {
+    id,
+    price_h2a_sedan: document.getElementById('pm-price-h2a-sedan').value,
+    price_h2a_van: document.getElementById('pm-price-h2a-van').value,
+    price_a2h_sedan: document.getElementById('pm-price-a2h-sedan').value,
+    price_a2h_van: document.getElementById('pm-price-a2h-van').value,
+    commission_percent: document.getElementById('pm-commission').value,
+  };
+
+  await fetch(`${API}?type=partners`, { method: 'PUT', body: JSON.stringify({ id, name, premium: document.getElementById('pm-premium').checked ? '1' : '0' }) });
+
+  const existingPricing = pricing.find(x => String(x.id) === String(id));
+  const priceRes = await fetch(`${API}?type=pricing`, { method: existingPricing ? 'PUT' : 'POST', body: JSON.stringify(priceBody) });
+
+  btn.disabled = false;
+  btn.textContent = 'Guardar';
+
+  if (!priceRes.ok) { showToast('Erro ao guardar preços'); return; }
+
+  closePartnerModal();
+  await loadAll();
+  showToast('Parceiro atualizado ✓');
+}
+
+function copyLink(slug) {
+  navigator.clipboard.writeText(`${BASE_URL}/?hotel=${slug}`).then(() => {
+    const btn = document.getElementById('copy-btn-' + slug);
+    btn.textContent = '✓ Copiado!';
+    setTimeout(() => { btn.textContent = 'Copiar link'; }, 2000);
+  });
+}
+
+async function addPartner() {
+  const name = document.getElementById('new-partner-name').value.trim();
+  if (!name) { showToast('Preenche o nome do hotel'); return; }
+  const slug = name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9\s-]/g, '').trim().replace(/\s+/g, '-');
+  if (partners.some(p => p.slug === slug)) { showToast('Este parceiro já existe'); return; }
+  const res = await fetch(`${API}?type=partners`, { method: 'POST', body: JSON.stringify({ name, slug, premium: document.getElementById('new-partner-premium').checked ? '1' : '0' }) });
+  if (!res.ok) { showToast('Erro ao adicionar'); return; }
+  document.getElementById('new-partner-name').value = '';
+  document.getElementById('new-partner-premium').checked = true;
+  await loadAll();
+  showToast('Parceiro adicionado ✓');
+}
+
+async function removePartner(id) {
+  if (!confirm('Remover este parceiro?')) return;
+  await fetch(`${API}?type=partners`, { method: 'DELETE', body: JSON.stringify({ id }) });
+  await loadAll();
+  showToast('Removido ✓');
+}
+
+async function removePartnerFromModal() {
+  if (!editingPartnerId) return;
+  const id = editingPartnerId;
+  closePartnerModal();
+  await removePartner(id);
+}
+
+// ── DASHBOARD ──────────────────────────────────────
+let dashPeriodType = 'semanal';
+let dashScope = 'geral';
+let dashDriver = 'todos';
+let dashVehicle = 'todos';
+let dashRefDate = new Date();
+let dashInRange = [];
+
+function setDashPeriod(type) {
+  dashPeriodType = type;
+  document.getElementById('dash-period-semanal').classList.toggle('active', type === 'semanal');
+  document.getElementById('dash-period-mensal').classList.toggle('active', type === 'mensal');
+  renderDashboard();
+}
+
+function setDashScope(scope) {
+  dashScope = scope;
+  renderDashboard();
+}
+
+function setDashDriver(driverId) {
+  dashDriver = driverId;
+  renderDashboard();
+}
+
+function setDashVehicle(vehicleId) {
+  dashVehicle = vehicleId;
+  renderDashboard();
+}
+
+function dashPrev() {
+  if (dashPeriodType === 'semanal') dashRefDate.setDate(dashRefDate.getDate() - 7);
+  else dashRefDate.setMonth(dashRefDate.getMonth() - 1);
+  renderDashboard();
+}
+function dashNext() {
+  if (dashPeriodType === 'semanal') dashRefDate.setDate(dashRefDate.getDate() + 7);
+  else dashRefDate.setMonth(dashRefDate.getMonth() + 1);
+  renderDashboard();
+}
+
+function getDashRange() {
+  const d = new Date(dashRefDate);
+  if (dashPeriodType === 'semanal') {
+    const day = (d.getDay() + 6) % 7; // Monday = 0
+    const start = new Date(d); start.setDate(d.getDate() - day); start.setHours(0,0,0,0);
+    const end = new Date(start); end.setDate(start.getDate() + 6); end.setHours(23,59,59,999);
+    const label = `${String(start.getDate()).padStart(2,'0')}/${String(start.getMonth()+1).padStart(2,'0')} — ${String(end.getDate()).padStart(2,'0')}/${String(end.getMonth()+1).padStart(2,'0')}`;
+    return { start, end, label };
+  } else {
+    const start = new Date(d.getFullYear(), d.getMonth(), 1);
+    const end = new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59, 999);
+    const label = CAL_MONTHS[d.getMonth()] + ' ' + d.getFullYear();
+    return { start, end, label };
+  }
+}
+
+function commissionPctFor(partnerId) {
+  const pr = pricing.find(x => String(x.id) === String(partnerId));
+  return pr && pr.commission_percent ? parseFloat(pr.commission_percent) : 0;
+}
+
+function populateDashScopeOptions() {
+  const sel = document.getElementById('dash-scope');
+  const current = sel.value;
+  sel.innerHTML = '<option value="geral">Todos os parceiros</option>' +
+    partners.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+  if ([...sel.options].some(o => o.value === current)) sel.value = current;
+}
+
+function populateDashDriverOptions() {
+  const sel = document.getElementById('dash-driver');
+  const current = sel.value;
+  sel.innerHTML = '<option value="todos">Todos os motoristas</option>' +
+    drivers.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
+  if ([...sel.options].some(o => o.value === current)) sel.value = current;
+}
+
+function populateDashVehicleOptions() {
+  const sel = document.getElementById('dash-vehicle');
+  const current = sel.value;
+  sel.innerHTML = '<option value="todos">Todas as viaturas</option>' +
+    vehicles.map(v => `<option value="${v.id}">${v.name}</option>`).join('');
+  if ([...sel.options].some(o => o.value === current)) sel.value = current;
+}
+
+function exportDashboardExcel() {
+  if (!dashInRange.length) { showToast('Sem dados para exportar'); return; }
+
+  const esc = v => '"' + String(v).replace(/"/g, '""') + '"';
+  const header = ['Parceiro', 'Cliente', 'Percurso', 'Tipo', 'Viatura', 'Motorista', 'Pagamento', 'Data', 'Preço (€)', 'Motorista recebe (€)', 'Comissão parceiro (€)', 'Comissão Vianta (€)'];
+  const sorted = [...dashInRange].sort((a, b) => a.date.localeCompare(b.date));
+
+  let totalRevenue = 0, totalDriverPayout = 0, totalPartner = 0, totalVianta = 0;
+  const dataRows = sorted.map(t => {
+    const price = parseFloat(t.price) || 0;
+    const dp = parseFloat(t.driver_payout) || 0;
+    const pct = commissionPctFor(t.partner_id);
+    const cut = price * pct / 100;
+    totalRevenue += price;
+    totalDriverPayout += dp;
+    totalPartner += cut;
+    totalVianta += (price - cut);
+    const p = partners.find(x => String(x.id) === String(t.partner_id));
+    const carTypeLabel = t.car_type === 'van' ? 'Van' : 'Sedan';
+    const vehicleName = vehicles.find(v => String(v.id) === String(t.vehicle))?.name || '—';
+    const driverLabel = drivers.find(d => String(d.id) === String(t.driver))?.name || '—';
+    return [
+      p ? p.name : '—',
+      t.name || '—',
+      dirLabel(t).replace(/<[^>]+>/g, ''),
+      carTypeLabel,
+      vehicleName,
+      driverLabel,
+      t.payment === 'hotel' ? 'Ao hotel' : 'Ao motorista',
+      fmtDate(t.date),
+      price.toFixed(2),
+      (parseFloat(t.driver_payout) || 0).toFixed(2),
+      cut.toFixed(2),
+      (price - cut).toFixed(2)
+    ].map(esc).join(';');
+  });
+
+  const totalsRow = ['TOTAL', '', '', '', '', '', '', '', totalRevenue.toFixed(2), totalDriverPayout.toFixed(2), totalPartner.toFixed(2), totalVianta.toFixed(2)].map(esc).join(';');
+
+  const csvRows = [header.map(esc).join(';'), ...dataRows, totalsRow];
+  const csv = '﻿' + csvRows.join('\r\n'); // BOM for correct accents in Excel
+
+  const { label } = getDashRange();
+  const scopeLabel = dashScope === 'geral' ? 'todos-parceiros' : (partners.find(p => String(p.id) === String(dashScope))?.slug || dashScope);
+  const driverLabel = dashDriver === 'todos' ? '' : '-' + (drivers.find(d => String(d.id) === String(dashDriver))?.name || dashDriver).toLowerCase().replace(/\s+/g, '-');
+  const vehicleLabel = dashVehicle === 'todos' ? '' : '-' + (vehicles.find(v => String(v.id) === String(dashVehicle))?.name || dashVehicle).toLowerCase().replace(/\s+/g, '-');
+  const filename = `dashboard-vianta-${scopeLabel}${driverLabel}${vehicleLabel}-${label.replace(/\s|\/|—/g, '-')}.csv`;
+
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function renderDashboard() {
+  populateDashScopeOptions();
+  populateDashDriverOptions();
+  populateDashVehicleOptions();
+  const { start, end, label } = getDashRange();
+  document.getElementById('dash-period-label').textContent = label;
+
+  const inRange = transfers.filter(t => {
+    if (!t.date || t.status === 'cancelado') return false;
+    const td = new Date(t.date);
+    if (td < start || td > end) return false;
+    if (dashScope !== 'geral' && String(t.partner_id) !== String(dashScope)) return false;
+    if (dashDriver !== 'todos' && String(t.driver) !== String(dashDriver)) return false;
+    if (dashVehicle !== 'todos' && String(t.vehicle) !== String(dashVehicle)) return false;
+    return true;
+  });
+  dashInRange = inRange;
+
+  let totalRevenue = 0, totalPartner = 0, totalVianta = 0;
+  inRange.forEach(t => {
+    const price = parseFloat(t.price) || 0;
+    const pct = commissionPctFor(t.partner_id);
+    const partnerCut = price * pct / 100;
+    totalRevenue += price;
+    totalPartner += partnerCut;
+    totalVianta += (price - partnerCut);
+  });
+
+  document.getElementById('dash-total-revenue').textContent = '€' + totalRevenue.toFixed(2);
+  document.getElementById('dash-total-partner').textContent = '€' + totalPartner.toFixed(2);
+  document.getElementById('dash-total-vianta').textContent = '€' + totalVianta.toFixed(2);
+
+  const thead = document.getElementById('dash-table-head');
+  const tbody = document.getElementById('dash-table-body');
+
+  if (dashScope === 'geral') {
+    thead.innerHTML = '<tr><th>Parceiro</th><th>Nº serviços</th><th>Faturado</th><th>Comissão parceiro</th><th>Comissão Vianta</th></tr>';
+    const byPartner = {};
+    inRange.forEach(t => {
+      const pid = t.partner_id || 'sem-parceiro';
+      if (!byPartner[pid]) byPartner[pid] = { count: 0, revenue: 0, partnerCut: 0, viantaCut: 0 };
+      const price = parseFloat(t.price) || 0;
+      const pct = commissionPctFor(t.partner_id);
+      const cut = price * pct / 100;
+      byPartner[pid].count++;
+      byPartner[pid].revenue += price;
+      byPartner[pid].partnerCut += cut;
+      byPartner[pid].viantaCut += (price - cut);
+    });
+    const rows = Object.entries(byPartner).map(([pid, v]) => {
+      const p = partners.find(x => String(x.id) === String(pid));
+      return `<tr><td>${p ? p.name : '—'}</td><td>${v.count}</td><td>€${v.revenue.toFixed(2)}</td><td>€${v.partnerCut.toFixed(2)}</td><td>€${v.viantaCut.toFixed(2)}</td></tr>`;
+    });
+    tbody.innerHTML = rows.length ? rows.join('') : '<tr><td colspan="5" class="empty">Sem serviços faturados neste período.</td></tr>';
+  } else {
+    thead.innerHTML = '<tr><th>Cliente</th><th>Percurso</th><th>Tipo</th><th>Viatura</th><th>Motorista</th><th>Pagamento</th><th>Data</th><th>Preço</th><th>Comissão parceiro</th><th>Comissão Vianta</th></tr>';
+    const sorted = [...inRange].sort((a,b) => a.date.localeCompare(b.date));
+    const rows = sorted.map(t => {
+      const price = parseFloat(t.price) || 0;
+      const pct = commissionPctFor(t.partner_id);
+      const cut = price * pct / 100;
+      const carTypeLabel = t.car_type === 'van' ? '🚐 Van' : '🚗 Sedan';
+      const vehicleName = vehicles.find(v => String(v.id) === String(t.vehicle))?.name || '—';
+      const driverLabel = drivers.find(d => String(d.id) === String(t.driver))?.name || '—';
+      return `<tr><td>${t.name || '—'}</td><td>${dirLabel(t)}</td><td>${carTypeLabel}</td><td>${vehicleName}</td><td>${driverLabel}</td><td>${t.payment === 'hotel' ? 'Ao hotel' : 'Ao motorista'}</td><td>${fmtDate(t.date)}</td><td>€${price.toFixed(2)}</td><td>€${cut.toFixed(2)}</td><td>€${(price-cut).toFixed(2)}</td></tr>`;
+    });
+    tbody.innerHTML = rows.length ? rows.join('') : '<tr><td colspan="10" class="empty">Sem serviços faturados neste período.</td></tr>';
+  }
+}
+
+// ── RENDER TRANSFERS ─────────────────────────────
+function renderTransfers() {
+  const tbody = document.getElementById('transfers-tbody');
+  let list = currentFilter === 'todos' ? transfers : transfers.filter(t => t.status === currentFilter);
+  if (servicosPartnerFilter !== 'todos') list = list.filter(t => String(t.partner_id) === String(servicosPartnerFilter));
+  if (premiumFilter) list = list.filter(t => {
+    const p = partners.find(x => String(x.id) === String(t.partner_id));
+    return p && String(p.premium) === '1';
+  });
+  list = [...list].sort((a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
+
+  if (!list.length) {
+    tbody.innerHTML = '<tr><td colspan="4" class="empty">Sem serviços neste estado.</td></tr>';
+    return;
+  }
+
+  // Pendentes get inline driver/vehicle dropdowns
+  if (currentFilter === 'pendente') {
+    const headerRow = document.querySelector('.transfers-table thead tr');
+    headerRow.innerHTML = '<th>Cliente / Parceiro</th><th>Percurso</th><th>Data & Hora</th><th>Preço</th><th>Motorista recebe</th><th>Motorista</th><th>Viatura</th><th></th>';
+    headerRow.querySelectorAll('th').forEach(th => th.style.cssText = '');
+
+    tbody.innerHTML = list.map(t => {
+      const driverOpts = drivers.map(d => `<option value="${d.id}" ${String(t.driver) === String(d.id) ? 'selected' : ''}>${d.name}</option>`).join('');
+      const vehicleOpts = vehicles.map(v => `<option value="${v.id}" ${String(t.vehicle) === String(v.id) ? 'selected' : ''}>${v.name}</option>`).join('');
+      const isSaved = t.driver && t.vehicle;
+      return `<tr style="cursor:pointer;${isSaved ? 'opacity:0.6;' : ''}border-left:3px solid ${statusColor(t.status)};${isPremiumService(t) ? 'background:rgba(212,175,55,0.04);' : ''}" onclick="openViewServiceModal('${t.id}')">\n        <td>\n          <div class="cell-name">${t.name || '—'}</div>\n          <div class="cell-hotel">${partnerName(t)} ${premiumBadge(t)}</div>\n        </td>\n        <td>${dirLabel(t)}</td>\n        <td>\n          <div>${fmtDate(t.date)}</div>\n          <div class="cell-sub">${fmtTime(t.time)}</div>\n        </td>\n        <td>${(() => { const v = parseFloat(t.price); return isNaN(v) ? '—' : '€' + v.toFixed(2); })()}</td>\n      <td><input class="inline-input" type="number" min="0" step="0.01" id="id-payout-${t.id}" value="${t.driver_payout || ''}" placeholder="0.00" onclick="event.stopPropagation()" onchange="onAssignChange('${t.id}')" style="width:80px;padding:4px 6px;border-radius:6px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-family:inherit;font-size:13px;text-align:center;" /></td>\n      <td>\n        <select class="inline-select" id="id-driver-${t.id}" onclick="event.stopPropagation()" onchange="onAssignChange('${t.id}')" style="min-width:130px;">\n          <option value="">— motorista —</option>\n            ${driverOpts}\n          </select>\n        </td>\n        <td>\n          <select class="inline-select" id="id-vehicle-${t.id}" onclick="event.stopPropagation()" onchange="onAssignChange('${t.id}')" style="min-width:130px;">\n            <option value="">— viatura —</option>\n            ${vehicleOpts}\n          </select>\n        </td>\n        <td>\n          <button class="btn-save" id="id-save-${t.id}" onclick="event.stopPropagation();saveAssignment('${t.id}')" ${t.driver && t.vehicle ? '' : ''}>${isSaved ? '✓' : 'Guardar'}</button>\n        </td>\n      </tr>`;
+    }).join('');
+  } else {
+    // Reset header to original columns
+    const headerRow = document.querySelector('.transfers-table thead tr');
+    headerRow.innerHTML = '<th>Cliente / Parceiro</th><th>Percurso</th><th>Veículo</th><th>Data & Hora</th>';
+
+    tbody.innerHTML = list.map(t => {
+      const border = statusColor(t.status);
+      return `<tr class="service-row" style="cursor:pointer;border-left:3px solid ${border};${isPremiumService(t) ? 'background:rgba(212,175,55,0.04);' : ''}" onclick="openViewServiceModal('${t.id}')">
+        <td>
+          <div class="cell-name">${t.name || '—'}</div>
+          <div class="cell-hotel">${partnerName(t)} ${premiumBadge(t)}</div>
+        </td>
+        <td>${dirLabel(t)}</td>
+        <td>${t.car_type === 'van' ? '🚐 Van' : '🚗 Sedan'}</td>
+        <td>
+          <div>${fmtDate(t.date)}</div>
+          <div class="cell-sub">${fmtTime(t.time)}</div>
+        </td>
+      </tr>`;
+    }).join('');
+  }
+}
+
+// ── SERVICE VIEW MODAL (read-only, calendar) ──────
+let viewingServiceId = null;
+
+function buildDriverMsg(t) {
+  const p = partnerName(t);
+  const isTour = t.service_type === 'tour';
+  const line = '───────────────';
+  const L = [];
+
+  L.push(isTour ? 'TOUR VIANTA' : 'TRANSFER VIANTA');
+  L.push(line);
+  L.push(`*Cliente:* ${t.name || '—'}`);
+  if (t.phone) L.push(`*Telemóvel:* ${t.phone}`);
+  L.push(`*Parceiro:* ${p}`);
+  L.push('');
+
+  if (isTour) {
+    L.push(`*Percurso:* ${t.origin || '—'} → ${t.destination || '—'} → ${t.dropoff || '—'}`);
+    L.push(`*Data:* ${fmtDate(t.date)}`);
+    L.push(`*Início:* ${fmtTime(t.time)}${t.tour_arrival ? '    *Fim:* ' + fmtTime(t.tour_arrival) : ''}`);
+  } else {
+    L.push(`*Percurso:* ${dirLabel(t).replace(/<[^>]+>/g, '')}`);
+    L.push(`*Data:* ${fmtDate(t.date)}    *Hora:* ${fmtTime(t.time)}`);
+  }
+  L.push('');
+
+  let pax = `*Passageiros:* ${t.adults || 0} adulto(s)`;
+  if (t.children) pax += `, ${t.children} criança(s)`;
+  L.push(pax);
+  if (t.luggage) L.push(`*Bagagem:* ${t.luggage}`);
+  L.push(`*Veículo:* ${t.car_type === 'van' ? 'Van' : 'Sedan'}`);
+  if (isChildSeatVal(t.child_seat)) L.push(`*Cadeirinha:* sim${t.child_ages ? ' (idade(s): ' + t.child_ages + ')' : ''}`);
+  L.push(`*Pagamento:* ${t.payment === 'driver' ? 'ao motorista' : 'ao hotel'}`);
+  if (t.payment === 'driver' && t.price) L.push(`*Valor a cobrar:* ${parseFloat(t.price).toFixed(2)} €`);
+  if (!isTour && t.flight) L.push(`*Voo:* ${t.flight}${t.arrival ? ' — chegada ' + fmtTime(t.arrival) : ''}`);
+
+  if (t.notes) { L.push(''); L.push(`*Notas:* ${t.notes}`); }
+
+  return L.join('\n');
+}
+
+function openViewServiceModal(id) {
+  const t = transfers.find(x => String(x.id) === String(id));
+  if (!t) return;
+  viewingServiceId = id;
+
+  document.getElementById('vm-name').textContent = t.name || '—';
+  document.getElementById('vm-subtitle').textContent = partnerName(t);
+  document.getElementById('vm-payment-tag').innerHTML = t.payment === 'hotel'
+    ? '<span class="dir-badge dir-a2h" style="font-size:10px;">pag. hotel</span>' : '';
+  document.getElementById('vm-status-badge').className = 'badge badge-' + (t.status || 'pendente');
+  document.getElementById('vm-status-badge').textContent =
+    t.status === 'confirmado' ? 'Confirmado pela Vianta' :
+    t.status === 'concluido' ? 'Concluído' :
+    t.status === 'cancelado' ? 'Cancelado' : 'Pendente';
+
+  const driverName = drivers.find(d => String(d.id) === String(t.driver))?.name;
+  const rows = [];
+  const sourceLabels = { partner_portal: 'Portal do parceiro', manager: 'Gestor', batch_import: 'Importação em lote', api: 'API / integração' };
+  rows.push(`<div style="grid-column:1/-1">🧾 Origem do pedido: <strong>${sourceLabels[t.created_via] || 'Não registada (serviço anterior)'}</strong></div>`);
+  if (t.service_type === 'tour') {
+    rows.push(`<div style="grid-column:1/-1">🗺️ ${t.origin||'—'} → ${t.destination||'—'} → ${t.dropoff||'—'}</div>`);
+    rows.push(`<div>📅 <strong>${fmtDate(t.date)}</strong></div>`);
+    rows.push(`<div>🕐 Início <strong>${fmtTime(t.time)}</strong>${t.tour_arrival ? ' — Fim <strong>' + fmtTime(t.tour_arrival) + '</strong>' : ''}</div>`);
+  } else {
+    rows.push(`<div style="grid-column:1/-1">${dirLabel(t)}</div>`);
+    rows.push(`<div>📅 <strong>${fmtDate(t.date)}</strong> às <strong>${fmtTime(t.time)}</strong></div>`);
+    rows.push(`<div>👥 ${t.adults||0} adulto(s)${t.children ? ' + ' + t.children + ' criança(s)' : ''}</div>`);
+  }
+  if (t.service_type === 'tour') rows.push(`<div>👥 ${t.adults||0} adulto(s)${t.children ? ' + ' + t.children + ' criança(s)' : ''}</div>`);
+  if (t.luggage) rows.push(`<div>🧳 ${t.luggage} bagagem(ns)</div>`);
+  rows.push(`<div>${t.car_type === 'van' ? '🚐 Van' : '🚗 Sedan'}</div>`);
+  if (t.price) rows.push(`<div>💶 ${parseFloat(t.price).toFixed(2)} €</div>`);
+  if (isChildSeatVal(t.child_seat)) rows.push(`<div style="grid-column:1/-1">🪑 Cadeirinha${t.child_ages ? ' — idade(s): ' + t.child_ages : ''}</div>`);
+  if (t.phone) rows.push(`<div>📱 ${t.phone}</div>`);
+  rows.push(`<div>💳 ${t.payment === 'driver' ? 'Pag. motorista' : 'Pag. hotel'}</div>`);
+  if (t.service_type !== 'tour' && t.flight) rows.push(`<div style="grid-column:1/-1">✈️ Voo <strong>${t.flight}</strong>${t.arrival ? ' — chegada <strong>' + fmtTime(t.arrival) + '</strong>' : ''}</div>`);
+  if (t.notes) rows.push(`<div style="grid-column:1/-1">📝 ${t.notes}</div>`);
+  if (driverName) rows.push(`<div style="grid-column:1/-1">🚗 Motorista: <strong>${driverName}</strong></div>`);
+
+  document.getElementById('vm-details').innerHTML = rows.join('');
+  document.getElementById('vm-copy-btn').textContent = '📋 Copiar p/ motorista';
+  document.getElementById('view-service-modal').style.display = 'flex';
+}
+
+function closeViewServiceModal() {
+  document.getElementById('view-service-modal').style.display = 'none';
+  viewingServiceId = null;
+}
+
+function editFromViewModal() {
+  const id = viewingServiceId;
+  closeViewServiceModal();
+  openServiceModal(id);
+}
+
+function copyDriverMessage() {
+  const t = transfers.find(x => String(x.id) === String(viewingServiceId));
+  if (!t) return;
+  navigator.clipboard.writeText(buildDriverMsg(t)).then(() => {
+    const btn = document.getElementById('vm-copy-btn');
+    btn.textContent = '✓ Copiado!';
+    setTimeout(() => { btn.textContent = '📋 Copiar p/ motorista'; }, 2000);
+  });
+}
+
+// ── SERVICE MODAL ─────────────────────────────────
+let editingServiceId = null;
+
+function toggleSmCustomRoute() {
+  const isCustom = document.getElementById('sm-dir').value === 'custom';
+  document.getElementById('sm-custom-route-fields').style.display = isCustom ? 'grid' : 'none';
+}
+
+function toggleSmServiceType() {
+  const isTour = document.getElementById('sm-service-type').value === 'tour';
+  document.getElementById('sm-tour-arrival-wrap').style.display = isTour ? 'block' : 'none';
+  document.getElementById('sm-datetime-row').style.gridTemplateColumns = isTour ? '1fr 1fr 1fr' : '1fr 1fr';
+  document.getElementById('sm-transfer-route-section').style.display = isTour ? 'none' : 'block';
+  document.getElementById('sm-tour-route-section').style.display = isTour ? 'block' : 'none';
+  document.getElementById('sm-flight-wrap').style.display = isTour ? 'none' : 'block';
+  document.getElementById('sm-arrival-wrap').style.display = isTour ? 'none' : 'block';
+  document.getElementById('sm-time-label').textContent = isTour ? 'Hora de início' : 'Hora';
+  if (!isTour) toggleSmCustomRoute();
+}
+
+function toggleSmChildAges() {
+  document.getElementById('sm-child-ages-wrap').style.display = document.getElementById('sm-child-seat').checked ? 'block' : 'none';
+}
+
+function openServiceModal(id) {
+  const t = transfers.find(x => String(x.id) === String(id));
+  if (!t) return;
+  editingServiceId = id;
+
+  document.getElementById('sm-title').textContent = t.name || '—';
+  document.getElementById('sm-subtitle').textContent = partnerName(t);
+
+  document.getElementById('sm-name').value = t.name || '';
+  document.getElementById('sm-phone').value = t.phone || '';
+  document.getElementById('sm-dir').value = t.dir || 'h2a';
+  document.getElementById('sm-origin').value = t.origin || '';
+  document.getElementById('sm-destination').value = t.destination || '';
+  document.getElementById('sm-tour-pickup').value = t.origin || '';
+  document.getElementById('sm-tour-destination').value = t.destination || '';
+  toggleSmCustomRoute();
+  document.getElementById('sm-date').value = t.date ? t.date.split('T')[0] : '';
+  document.getElementById('sm-time').value = t.time || '';
+  document.getElementById('sm-adults').value = t.adults || 0;
+  document.getElementById('sm-children').value = t.children || 0;
+  document.getElementById('sm-luggage').value = t.luggage || 0;
+  document.getElementById('sm-cartype').value = t.car_type === 'van' ? 'van' : 'sedan';
+  document.getElementById('sm-child-seat').checked = String(t.child_seat).toUpperCase() === 'TRUE';
+  document.getElementById('sm-child-ages').value = t.child_ages || '';
+  toggleSmChildAges();
+  document.getElementById('sm-flight').value = t.flight || '';
+  document.getElementById('sm-arrival').value = t.arrival || '';
+  document.getElementById('sm-service-type').value = t.service_type === 'tour' ? 'tour' : 'transfer';
+  document.getElementById('sm-tour-arrival').value = t.tour_arrival || '';
+  document.getElementById('sm-dropoff').value = t.dropoff || '';
+  toggleSmServiceType();
+  document.getElementById('sm-payment').value = t.payment === 'hotel' ? 'hotel' : 'driver';
+  document.getElementById('sm-notes').value = t.notes || '';
+
+  const driverOpts = drivers.map(d => `<option value="${d.id}" ${String(t.driver) === String(d.id) ? 'selected' : ''}>${d.name}</option>`).join('');
+  const vehicleOpts = vehicles.map(v => `<option value="${v.id}" ${String(t.vehicle) === String(v.id) ? 'selected' : ''}>${v.name}</option>`).join('');
+  document.getElementById('sm-driver').innerHTML = '<option value="">— motorista —</option>' + driverOpts;
+  document.getElementById('sm-vehicle').innerHTML = '<option value="">— viatura —</option>' + vehicleOpts;
+  document.getElementById('sm-status').value = (t.status === 'novo') ? 'pendente' : (t.status || 'pendente');
+  document.getElementById('sm-price').value = t.price || '';
+  document.getElementById('sm-driver-payout').value = t.driver_payout || '';
+
+  document.getElementById('service-modal').style.display = 'flex';
+}
+
+function closeServiceModal() {
+  document.getElementById('service-modal').style.display = 'none';
+  editingServiceId = null;
+}
+
+async function saveServiceModal() {
+  if (!editingServiceId) return;
+  const id = editingServiceId;
+  const btn = document.getElementById('sm-save-btn');
+  if (btn.disabled) return;
+  btn.disabled = true;
+  btn.textContent = 'A guardar…';
+
+  const dirVal = document.getElementById('sm-dir').value;
+  const serviceTypeVal = document.getElementById('sm-service-type').value;
+  const payload = {
+    id,
+    name: document.getElementById('sm-name').value.trim(),
+    phone: document.getElementById('sm-phone').value.trim(),
+    dir: dirVal,
+    origin: serviceTypeVal === 'tour' ? document.getElementById('sm-tour-pickup').value.trim() : (dirVal === 'custom' ? document.getElementById('sm-origin').value.trim() : ''),
+    destination: serviceTypeVal === 'tour' ? document.getElementById('sm-tour-destination').value.trim() : (dirVal === 'custom' ? document.getElementById('sm-destination').value.trim() : ''),
+    dropoff: serviceTypeVal === 'tour' ? document.getElementById('sm-dropoff').value.trim() : '',
+    date: document.getElementById('sm-date').value,
+    time: document.getElementById('sm-time').value,
+    adults: document.getElementById('sm-adults').value,
+    children: document.getElementById('sm-children').value,
+    luggage: document.getElementById('sm-luggage').value,
+    car_type: document.getElementById('sm-cartype').value,
+    child_seat: document.getElementById('sm-child-seat').checked,
+    child_ages: document.getElementById('sm-child-seat').checked ? document.getElementById('sm-child-ages').value.trim() : '',
+    flight: document.getElementById('sm-flight').value.trim(),
+    arrival: document.getElementById('sm-arrival').value,
+    service_type: serviceTypeVal,
+    tour_arrival: serviceTypeVal === 'tour' ? document.getElementById('sm-tour-arrival').value : '',
+    payment: document.getElementById('sm-payment').value,
+    notes: document.getElementById('sm-notes').value.trim(),
+    driver: document.getElementById('sm-driver').value,
+    vehicle: document.getElementById('sm-vehicle').value,
+    status: document.getElementById('sm-status').value,
+    price: document.getElementById('sm-price').value,
+    driver_payout: document.getElementById('sm-driver-payout').value,
+  };
+
+  const res = await fetch(`${API}?type=transfers`, { method: 'PUT', body: JSON.stringify(payload) });
+
+  btn.disabled = false;
+  btn.textContent = 'Guardar';
+
+  if (!res.ok) { showToast('Erro ao guardar'); return; }
+
+  closeServiceModal();
+  await loadAll();
+  showToast('Serviço atualizado ✓');
+}
+
+// ── NEW SERVICE MODAL ─────────────────────────────
+let nsDir = 'h2a';
+let nsCarType = 'sedan';
+let nsPayment = 'driver';
+let nsServiceType = 'transfer';
+
+function setNsServiceType(t) {
+  nsServiceType = t;
+  document.getElementById('ns-btn-type-transfer').classList.toggle('selected', t === 'transfer');
+  document.getElementById('ns-btn-type-tour').classList.toggle('selected', t === 'tour');
+  document.getElementById('ns-flight-section').style.display = t === 'tour' ? 'none' : 'block';
+  document.getElementById('ns-dir-section').style.display = t === 'tour' ? 'none' : 'block';
+  document.getElementById('ns-tour-route-section').style.display = t === 'tour' ? 'block' : 'none';
+  document.getElementById('ns-tour-arrival-wrap').style.display = t === 'tour' ? 'block' : 'none';
+  document.getElementById('ns-tour-arrival-label').innerHTML = 'Hora de fim' + (t === 'tour' ? ' <span style="color:var(--gold)">*</span>' : '');
+  document.getElementById('ns-time-label').innerHTML = (t === 'tour' ? 'Hora de início' : 'Hora de recolha') + ' <span class="req">*</span>';
+  document.getElementById('ns-datetime-row').style.gridTemplateColumns = t === 'tour' ? '1fr 1fr 1fr' : '1fr 1fr';
+}
+
+function isChildSeatVal(v) { return v === true || String(v).toUpperCase() === 'TRUE'; }
+
+function nsSelectedPartner() {
+  const id = document.getElementById('ns-partner').value;
+  return partners.find(p => String(p.id) === String(id)) || null;
+}
+
+function nsLookupPrice(dirVal, carTypeVal) {
+  const p = nsSelectedPartner();
+  if (!p) return '';
+  const pr = pricing.find(x => String(x.id) === String(p.id));
+  if (!pr) return '';
+  const key = 'price_' + dirVal + '_' + carTypeVal;
+  return pr[key] || '';
+}
+
+function onNsPartnerChange() {
+  setNsDir(nsDir); // refresh route text with the newly selected partner's name
+}
+
+function setNsDir(d) {
+  nsDir = d;
+  document.getElementById('ns-btn-h2a').classList.toggle('selected', d === 'h2a');
+  document.getElementById('ns-btn-a2h').classList.toggle('selected', d === 'a2h');
+  document.getElementById('ns-btn-custom').classList.toggle('selected', d === 'custom');
+  const p = nsSelectedPartner();
+  const pname = p ? p.name : '—';
+  document.getElementById('ns-route-text').innerHTML = d === 'h2a'
+    ? '<strong>' + pname + '</strong> → Aeroporto de Lisboa'
+    : 'Aeroporto de Lisboa → <strong>' + pname + '</strong>';
+  document.getElementById('ns-route-pill-fixed').style.display = d === 'custom' ? 'none' : 'flex';
+  document.getElementById('ns-route-custom-fields').style.display = d === 'custom' ? 'grid' : 'none';
+  document.getElementById('ns-flight-label').innerHTML = 'Nº de voo' + (d === 'a2h' ? ' <span style="color:var(--gold)">*</span>' : '');
+  document.getElementById('ns-phone-label').innerHTML = 'Telemóvel do cliente' + (d === 'a2h' ? ' <span style="color:var(--gold)">*</span>' : '');
+}
+
+function setNsCarType(c) {
+  nsCarType = c;
+  document.getElementById('ns-btn-sedan').classList.toggle('selected', c === 'sedan');
+  document.getElementById('ns-btn-van').classList.toggle('selected', c === 'van');
+}
+
+function setNsPayment(p) {
+  nsPayment = p;
+  document.getElementById('ns-btn-pay-driver').classList.toggle('selected', p === 'driver');
+  document.getElementById('ns-btn-pay-hotel').classList.toggle('selected', p === 'hotel');
+}
+
+function autoNsCarType() {
+  const adults = parseInt(document.getElementById('ns-adults').value) || 0;
+  const children = parseInt(document.getElementById('ns-children').value) || 0;
+  setNsCarType(adults + children > 2 ? 'van' : 'sedan');
+}
+
+function toggleNsChildAges() {
+  const checked = document.getElementById('ns-child-seat').checked;
+  const wrap = document.getElementById('ns-child-ages-wrap');
+  const inputsEl = document.getElementById('ns-child-ages-inputs');
+  wrap.style.display = checked ? 'block' : 'none';
+  if (!checked) { inputsEl.innerHTML = ''; return; }
+
+  const count = Math.max(1, parseInt(document.getElementById('ns-children').value) || 0);
+  const existing = Array.from(inputsEl.querySelectorAll('input')).map(i => i.value);
+  inputsEl.innerHTML = '';
+  for (let i = 0; i < count; i++) {
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.min = '0';
+    input.max = '17';
+    input.placeholder = 'Idade';
+    input.className = 'child-age-input';
+    input.value = existing[i] || '';
+    inputsEl.appendChild(input);
+  }
+}
+
+function openNewServiceModal() {
+  const sel = document.getElementById('ns-partner');
+  sel.innerHTML = partners.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+
+  document.getElementById('ns-name').value = '';
+  document.getElementById('ns-phone').value = '';
+  document.getElementById('ns-origin').value = '';
+  document.getElementById('ns-destination').value = '';
+  document.getElementById('ns-tour-pickup').value = '';
+  document.getElementById('ns-tour-destination').value = '';
+  document.getElementById('ns-tour-dropoff').value = '';
+  document.getElementById('ns-adults').value = '';
+  document.getElementById('ns-children').value = '';
+  document.getElementById('ns-luggage').value = '';
+  document.getElementById('ns-child-seat').checked = false;
+  document.getElementById('ns-flight').value = '';
+  document.getElementById('ns-arrival').value = '';
+  document.getElementById('ns-tour-arrival').value = '';
+  document.getElementById('ns-date').value = '';
+  document.getElementById('ns-time').value = '';
+  document.getElementById('ns-notes').value = '';
+
+  onNsPartnerChange();
+  setNsDir('h2a');
+  setNsCarType('sedan');
+  setNsPayment('driver');
+  setNsServiceType('transfer');
+  toggleNsChildAges();
+
+  document.getElementById('new-service-modal').style.display = 'flex';
+}
+
+function closeNewServiceModal() {
+  document.getElementById('new-service-modal').style.display = 'none';
+}
+
+async function saveNewService() {
+  const p = nsSelectedPartner();
+  const name = document.getElementById('ns-name').value.trim();
+  const phone = document.getElementById('ns-phone').value.trim();
+  const adults = document.getElementById('ns-adults').value;
+  const date = document.getElementById('ns-date').value;
+  const time = document.getElementById('ns-time').value;
+  const flight = document.getElementById('ns-flight').value.trim();
+  const origin = document.getElementById('ns-origin').value.trim();
+  const destination = document.getElementById('ns-destination').value.trim();
+
+  const tourArrival = document.getElementById('ns-tour-arrival').value;
+  const tourPickup = document.getElementById('ns-tour-pickup').value.trim();
+  const tourDestination = document.getElementById('ns-tour-destination').value.trim();
+  const tourDropoff = document.getElementById('ns-tour-dropoff').value.trim();
+
+  if (!p) { showToast('Escolhe o parceiro'); return; }
+  if (!name || !adults || !date || !time) { showToast('Preenche todos os campos obrigatórios (*)'); return; }
+  if (nsServiceType === 'tour') {
+    if (!tourPickup || !tourDestination || !tourDropoff) { showToast('Indica o pickup, destino e drop off do tour'); return; }
+    if (!tourArrival) { showToast('A hora de fim é obrigatória para Tours'); return; }
+  } else {
+    if (nsDir === 'a2h' && !flight) { showToast('Nº de voo é obrigatório para Aeroporto → Hotel'); return; }
+    if (nsDir === 'a2h' && !phone) { showToast('Telemóvel é obrigatório para Aeroporto → Hotel'); return; }
+    if (nsDir === 'custom' && (!origin || !destination)) { showToast('Indica a partida e o destino'); return; }
+  }
+
+  const childSeat = document.getElementById('ns-child-seat').checked;
+  let childAges = [];
+  if (childSeat) {
+    childAges = Array.from(document.querySelectorAll('#ns-child-ages-inputs .child-age-input')).map(i => i.value.trim());
+    if (childAges.some(a => a === '')) { showToast('Indica a idade de todas as crianças'); return; }
+  }
+
+  const btn = document.getElementById('ns-save-btn');
+  if (btn.disabled) return;
+  btn.disabled = true;
+  btn.textContent = 'A criar…';
+
+  const payload = {
+    id: String(Date.now()), hotel: p.name, partner_id: p.id,
+    created_via: 'manager',
+    dir: nsDir,
+    origin: nsServiceType === 'tour' ? tourPickup : (nsDir === 'custom' ? origin : ''),
+    destination: nsServiceType === 'tour' ? tourDestination : (nsDir === 'custom' ? destination : ''),
+    dropoff: nsServiceType === 'tour' ? tourDropoff : '',
+    name, phone,
+    adults: parseInt(adults) || 0,
+    children: parseInt(document.getElementById('ns-children').value) || 0,
+    luggage: parseInt(document.getElementById('ns-luggage').value) || 0,
+    child_seat: childSeat,
+    child_ages: childAges.join(','),
+    payment: nsPayment,
+    car_type: nsCarType,
+    date, time,
+    flight, arrival: document.getElementById('ns-arrival').value,
+    notes: document.getElementById('ns-notes').value.trim(),
+    status: 'pendente', driver: '',
+    price: nsLookupPrice(nsDir, nsCarType),
+    service_type: nsServiceType,
+    tour_arrival: nsServiceType === 'tour' ? tourArrival : '',
+  };
+
+  const res = await fetch(`${API}?type=transfers`, { method: 'POST', body: JSON.stringify(payload) });
+
+  btn.disabled = false;
+  btn.textContent = 'Criar serviço';
+
+  if (!res.ok) { showToast('Erro ao criar serviço'); return; }
+
+  closeNewServiceModal();
+  await loadAll();
+  showToast('Serviço criado ✓');
+}
+
+// ── RENDER DRIVERS (tabela única) ──────────────────
+function h(v) { return v === null || v === undefined || v === '' ? '—' : String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+const CAT_ORDER = { 'Vianta': 0, 'Fixo': 1, 'Regular': 2, 'Ocasional': 3 };
+function renderDrivers() {
+  const el = document.getElementById('drivers-list');
+  if (!el) return;
+  const catBadge = c => c ? `<span style="display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;background:${c==='Vianta'?'rgb(16 185 129 / .15)':c==='Fixo'?'rgb(14 165 233 / .15)':c==='Regular'?'rgb(245 158 11 / .15)':'rgb(139 92 246 / .18)'};color:${c==='Vianta'?'#6ee7b7':c==='Fixo'?'#7dd3fc':c==='Regular'?'#fcd34d':'#c4b5fd'}">${h(c)}</span>` : '—';
+  const inBadge = '<span style="display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;background:hsl(220 15% 20%);color:var(--muted)">Inativo</span>';
+  const list = [...drivers].sort((a, b) => {
+    const aAct = String(a.active) !== 'false', bAct = String(b.active) !== 'false';
+    if (aAct !== bAct) return aAct ? -1 : 1;
+    const ca = CAT_ORDER[a.category] !== undefined ? CAT_ORDER[a.category] : 9;
+    const cb = CAT_ORDER[b.category] !== undefined ? CAT_ORDER[b.category] : 9;
+    return (ca - cb) || (a.name || '').localeCompare(b.name || '');
+  });
+  if (!list.length) { el.innerHTML = '<tr><td colspan="4" style="padding:20px;text-align:center;color:var(--muted)">Sem motoristas.</td></tr>'; return; }
+  el.innerHTML = list.map(d => {
+    const inactive = String(d.active) === 'false';
+    return `
+    <tr onclick="openDriverModal(${d.id})" style="cursor:pointer;border-bottom:1px solid var(--border);${inactive ? 'opacity:0.55;' : ''}" onmouseover="this.style.background='rgba(127,127,127,0.05)'" onmouseout="this.style.background=''">
+      <td style="padding:10px 14px"><strong>${h(d.name)}</strong></td>
+      <td style="padding:10px 14px">${inactive ? inBadge : catBadge(d.category)}</td>
+      <td style="padding:10px 14px">${h(d.phone)}</td>
+      <td style="padding:10px 14px">${d.car ? h(d.car) + (d.plate ? ' <span style="color:var(--muted);font-size:12px">' + h(d.plate) + '</span>' : '') : '—'}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ── MODAL MOTORISTA ────────────────────────────────
+let editingDriverId = null;
+const DM_DAYS = ['seg','ter','qua','qui','sex','sab','dom'];
+const HOURS = Array.from({length: 49}, (_, i) => { const m = i * 30; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); });
+function timeOptions(cur) {
+  const vals = HOURS.includes(cur) ? HOURS : [...HOURS, cur].sort();
+  return vals.map(v => `<option value="${v}" ${v === cur ? 'selected' : ''}>${v}</option>`).join('');
+}
+
+function openDriverModal(id) {
+  const d = drivers.find(x => String(x.id) === String(id));
+  if (!d) return;
+  editingDriverId = id;
+  document.getElementById('dm-title').textContent = 'Editar motorista — ' + d.name;
+  document.getElementById('dm-name').value = d.name || '';
+  document.getElementById('dm-phone').value = d.phone || '';
+  document.getElementById('dm-category').value = d.category || 'Ocasional';
+  document.getElementById('dm-residence').value = d.residence || '';
+  document.getElementById('dm-vtype').value = d.vehicle_type || '';
+  document.getElementById('dm-car').value = d.car || '';
+  document.getElementById('dm-plate').value = d.plate || '';
+  document.getElementById('dm-color').value = d.color || '';
+  document.getElementById('dm-notes').value = d.notes || '';
+  document.getElementById('dm-active').checked = String(d.active) !== 'false';
+  loadSchedules(id);
+  document.getElementById('driver-modal').style.display = 'flex';
+}
+
+function closeDriverModal() {
+  document.getElementById('driver-modal').style.display = 'none';
+  editingDriverId = null;
+}
+
+async function loadSchedules(id) {
+  try {
+    const res = await fetch(`${API}?type=driver_schedules&driver_id=${id}`);
+    const data = await res.json();
+    editingSchedules = Array.isArray(data) ? data : [];
+  } catch (_) { editingSchedules = []; }
+  renderSchedules();
+}
+let editingSchedules = [];
+
+function renderSchedules() {
+  const el = document.getElementById('dm-schedules');
+  if (!el) return;
+  if (!editingSchedules.length) {
+    el.innerHTML = '<div style="color:var(--muted);font-size:13px;padding:6px 0">Sem horário definido (disponível 24h). Clica "+ Horário" para definir.</div>';
+    return;
+  }
+  el.innerHTML = editingSchedules.map((s, i) => schRowHtml(s, i)).join('');
+}
+
+function schRowHtml(s, i) {
+  const days = (s.days || 'todos').split(',');
+  const all = days.includes('todos');
+  const ck = DM_DAYS.map(d =>
+    `<label style="display:inline-flex;align-items:center;gap:3px;margin-right:6px;font-size:12px"><input type="checkbox" data-dm-day="${d}" ${all || days.includes(d) ? 'checked' : ''} onchange="onDayToggle(${i})"> <span>${d}</span></label>`).join('');
+  return `<div style="border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:8px">
+    <div style="margin-bottom:6px">${ck}
+      <label style="display:inline-flex;align-items:center;gap:3px;font-size:12px;margin-left:4px"><input type="checkbox" data-dm-day="todos" ${all ? 'checked' : ''} onchange="onAllToggle(${i})"> <span>todos</span></label>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <select class="add-input" data-dm-start="${i}" style="max-width:104px">${timeOptions(s.start_time || '09:00')}</select>
+      <span style="color:var(--muted)">→</span>
+      <select class="add-input" data-dm-end="${i}" style="max-width:104px">${timeOptions(s.end_time || '18:00')}</select>
+      <span style="color:var(--muted);font-size:12px">turno máx (h):</span>
+      <input type="number" class="add-input" value="${s.max_shift_h != null ? s.max_shift_h : ''}" data-dm-max="${i}" placeholder="—" style="max-width:64px" />
+      <button class="btn-remove" onclick="removeScheduleRow(${i})" style="padding:4px 8px">✕</button>
+    </div>
+  </div>`;
+}
+
+function onDayToggle(i) {
+  const rows = document.querySelectorAll('#dm-schedules > div');
+  const row = rows[i]; if (!row) return;
+  const boxes = [...row.querySelectorAll('input[data-dm-day]')];
+  const todos = boxes.find(b => b.dataset.dmDay === 'todos');
+  const days = boxes.filter(b => b.dataset.dmDay !== 'todos');
+  todos.checked = days.every(b => b.checked);
+}
+
+function onAllToggle(i) {
+  const rows = document.querySelectorAll('#dm-schedules > div');
+  const row = rows[i]; if (!row) return;
+  const todos = row.querySelector('input[data-dm-day="todos"]');
+  row.querySelectorAll('input[data-dm-day]:not([data-dm-day="todos"])').forEach(b => b.checked = todos.checked);
+}
+
+function addScheduleRow() {
+  editingSchedules.push({ days: 'todos', start_time: '09:00', end_time: '18:00', max_shift_h: null });
+  renderSchedules();
+}
+
+function removeScheduleRow(i) {
+  editingSchedules.splice(i, 1);
+  renderSchedules();
+}
+
+function collectSchedules() {
+  const rows = document.querySelectorAll('#dm-schedules > div');
+  const out = [];
+  rows.forEach(row => {
+    const checked = [...row.querySelectorAll('input[data-dm-day]:checked')].map(b => b.dataset.dmDay);
+    const days = checked.includes('todos') || !checked.length ? 'todos' : checked.join(',');
+    const st = (row.querySelector('[data-dm-start]').value || '09:00').trim();
+    const en = (row.querySelector('[data-dm-end]').value || '18:00').trim();
+    const mx = row.querySelector('input[data-dm-max]').value.trim();
+    out.push({ days, start_time: st, end_time: en, max_shift_h: mx ? parseInt(mx, 10) : null });
+  });
+  return out;
+}
+
+async function saveDriverModal() {
+  const isNew = editingDriverId === null;
+  const name = document.getElementById('dm-name').value.trim();
+  if (!name) { showToast('O nome não pode ficar vazio'); return; }
+  const btn = document.getElementById('dm-save-btn');
+  if (btn.disabled) return;
+  btn.disabled = true; btn.textContent = 'A guardar…';
+  const base = {
+    name,
+    phone: document.getElementById('dm-phone').value.trim(),
+    category: document.getElementById('dm-category').value,
+    residence: document.getElementById('dm-residence').value.trim(),
+    vehicle_type: document.getElementById('dm-vtype').value,
+    car: document.getElementById('dm-car').value.trim(),
+    plate: document.getElementById('dm-plate').value.trim(),
+    color: document.getElementById('dm-color').value.trim(),
+    notes: document.getElementById('dm-notes').value.trim(),
+    active: document.getElementById('dm-active').checked,
+  };
+  const scheds = collectSchedules();
+  let driverId = editingDriverId;
+  try {
+    if (isNew) {
+      const res = await fetch(`${API}?type=drivers`, { method: 'POST', body: JSON.stringify(base) });
+      const data = await res.json().catch(() => ({}));
+      if (!data || !data.id) throw new Error('driver não criado');
+      driverId = data.id;
+    } else {
+      await fetch(`${API}?type=drivers`, { method: 'PUT', body: JSON.stringify({ id: editingDriverId, ...base }) });
+      const existing = await (await fetch(`${API}?type=driver_schedules&driver_id=${editingDriverId}`)).json();
+      if (Array.isArray(existing)) {
+        for (const s of existing) await fetch(`${API}?type=driver_schedules`, { method: 'DELETE', body: JSON.stringify({ id: s.id }) });
+      }
+    }
+    for (const s of scheds) {
+      await fetch(`${API}?type=driver_schedules`, { method: 'POST', body: JSON.stringify({ driver_id: driverId, days: s.days, start_time: s.start_time, end_time: s.end_time, max_shift_h: s.max_shift_h }) });
+    }
+  } catch (e) {
+    btn.disabled = false; btn.textContent = 'Guardar';
+    showToast('Erro ao guardar: ' + e.message);
+    return;
+  }
+  btn.disabled = false; btn.textContent = 'Guardar';
+  closeDriverModal();
+  await loadAll();
+  showToast(isNew ? 'Motorista criado ✓' : 'Motorista guardado ✓');
+}
+
+function removeDriverModal() {
+  if (!editingDriverId) return;
+  if (!confirm('Desativar este motorista?')) return;
+  removeDriver(editingDriverId);
+  closeDriverModal();
+}
+
+function addDriver() {
+  // Novo motorista: modal vazio; o Guardar cria + horários
+  editingDriverId = null;
+  document.getElementById('dm-title').textContent = 'Novo motorista';
+  ['dm-name', 'dm-phone', 'dm-residence', 'dm-color', 'dm-car', 'dm-plate', 'dm-notes'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  document.getElementById('dm-category').value = 'Ocasional';
+  document.getElementById('dm-vtype').value = '';
+  document.getElementById('dm-active').checked = true;
+  editingSchedules = [{ days: 'todos', start_time: '09:00', end_time: '18:00', max_shift_h: null }];
+  renderSchedules();
+  document.getElementById('driver-modal').style.display = 'flex';
+}
+
+async function removeDriver(id) {
+  if (!confirm('Desativar este motorista? (pode reativar no modal)')) return;
+  await fetch(`${API}?type=drivers`, { method: 'PUT', body: JSON.stringify({ id, active: false }) });
+  await loadAll();
+  showToast('Motorista desativado ✓');
+}
+
+// ── RENDER VEHICLES ───────────────────────────────
+function renderVehicles() {
+  const el = document.getElementById('vehicles-list');
+  if (!el) return;
+  if (!vehicles.length) { el.innerHTML = '<div class="empty">Sem viaturas.</div>'; return; }
+  el.innerHTML = vehicles.map(v => `
+    <div class="team-list-item" id="vehicle-row-${v.id}">
+      <div style="flex:1;" id="vehicle-view-${v.id}">
+        <div class="team-item-name">${v.name}</div>
+      </div>
+      <div style="flex:1;display:none;gap:8px;" id="vehicle-edit-${v.id}">
+        <input class="add-input" id="vehicle-edit-name-${v.id}" value="${v.name}" style="flex:1;" />
+      </div>
+      <div style="display:flex;gap:6px;flex-shrink:0;">
+        <button class="btn-add" id="vehicle-save-btn-${v.id}" style="display:none;padding:6px 12px;font-size:12px;" onclick="saveVehicle(${v.id})">Guardar</button>
+        <button class="btn-add" id="vehicle-edit-btn-${v.id}" style="padding:6px 12px;font-size:12px;background:transparent;border:1px solid var(--border);color:var(--text);" onclick="startEditVehicle(${v.id})">Editar</button>
+        <button class="btn-remove" onclick="removeVehicle(${v.id})">Remover</button>
+      </div>
+    </div>`).join('');
+}
+
+function startEditVehicle(id) {
+  document.getElementById('vehicle-view-' + id).style.display = 'none';
+  document.getElementById('vehicle-edit-' + id).style.display = 'flex';
+  document.getElementById('vehicle-edit-btn-' + id).style.display = 'none';
+  document.getElementById('vehicle-save-btn-' + id).style.display = '';
+}
+
+async function saveVehicle(id) {
+  const name = document.getElementById('vehicle-edit-name-' + id).value.trim();
+  if (!name) return;
+  const res = await fetch(`${API}?type=vehicles`, { method: 'PUT', body: JSON.stringify({ id, name }) });
+  if (!res.ok) { showToast('Erro ao guardar'); return; }
+  await loadAll();
+  showToast('Viatura atualizada ✓');
+}
+
+async function addVehicle() {
+  const name = document.getElementById('new-vehicle-name').value.trim();
+  if (!name) return;
+  const res = await fetch(`${API}?type=vehicles`, { method: 'POST', body: JSON.stringify({ name }) });
+  if (!res.ok) { showToast('Erro ao adicionar'); return; }
+  document.getElementById('new-vehicle-name').value = '';
+  await loadAll();
+  showToast('Viatura adicionada ✓');
+}
+
+async function removeVehicle(id) {
+  if (!confirm('Remover esta viatura?')) return;
+  await fetch(`${API}?type=vehicles`, { method: 'DELETE', body: JSON.stringify({ id }) });
+  await loadAll();
+  showToast('Removido ✓');
+}
+
+// ── DRIVER PAYOUT CALC ──────────────────────────
+function calcDriverPayout(price) {
+  const v = parseFloat(price);
+  if (isNaN(v) || v <= 0) return '';
+  if (v >= 10 && v <= 15) return '10';
+  if (v >= 16 && v <= 20) return '15';
+  if (v >= 21 && v <= 30) return '20';
+  return ''; // fora dos intervalos — gestor preenche manualmente
+}
+
+// ── IMPORT EXCEL ────────────────────────────────
+let importData = [];
+
+function openImportModal() {
+  const sel = document.getElementById('import-partner');
+  sel.innerHTML = '<option value="">— seleciona —</option>' +
+    partners.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+  document.getElementById('import-preview').style.display = 'none';
+  document.getElementById('import-confirm-btn').style.display = 'none';
+  document.getElementById('import-file-name').style.display = 'none';
+  document.getElementById('import-file-input').value = '';
+  importData = [];
+  document.getElementById('import-modal').style.display = 'flex';
+}
+
+function closeImportModal() {
+  document.getElementById('import-modal').style.display = 'none';
+  importData = [];
+}
+
+function onImportFileSelected() {
+  const file = document.getElementById('import-file-input').files[0];
+  if (!file) return;
+  document.getElementById('import-file-name').textContent = '📄 ' + file.name;
+  document.getElementById('import-file-name').style.display = '';
+  document.getElementById('import-preview').style.display = 'none';
+  document.getElementById('import-confirm-btn').style.display = 'none';
+  importData = [];
+  previewImport();
+}
+
+function onImportPartnerChange() {
+  // Re-trigger preview if file already selected
+  if (document.getElementById('import-file-input').files[0]) {
+    previewImport();
+  }
+}
+
+async function previewImport() {
+  const file = document.getElementById('import-file-input').files[0];
+  if (!file) return;
+  const partnerId = document.getElementById('import-partner').value;
+  if (!partnerId) { showToast('Seleciona o parceiro'); return; }
+  const partner = partners.find(p => String(p.id) === String(partnerId));
+  if (!partner) return;
+
+  try {
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, { type: 'array' });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1 });
+
+    if (rows.length < 2) { showToast('Ficheiro sem dados'); return; }
+
+    // Normalise header names for matching: lowercase, remove accents
+    const header = rows[0].map(h => String(h || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+
+    // Known field aliases — detect columns by header text, not position
+    const FIELD_ALIASES = {
+      booking_id: ['booking id', 'bookingid', 'booking', 'id', 'reservation id', 'reservation', 'ref'],
+      date:       ['pickup date', 'pickupdate', 'pick-up date', 'date', 'data', 'service date', 'transfer date'],
+      time:       ['pickup time', 'pickuptime', 'pick-up time', 'time', 'hora'],
+      name:       ['customer name', 'customername', 'passenger name', 'passenger', 'name', 'nome', 'cliente', 'guest'],
+      phone:      ['customer phone', 'customerphone', 'phone', 'telemovel', 'telefone', 'mobile', 'contact', 'celular'],
+      pickup:     ['pickup address', 'pickupaddress', 'pick-up address', 'pickup location', 'address', 'origin', 'origem', 'morada pickup', 'local pickup'],
+      flight:     ['flight number', 'flightnumber', 'flight no', 'flight', 'voo'],
+      destination:['destination address', 'destinationaddress', 'destination', 'destino', 'drop-off address', 'dropoff address', 'dropoff'],
+      seats:      ['seats', 'passengers', 'pax', 'adults', 'adultos', 'lugares', 'number of passengers'],
+      vehicle_type:['vehicle type', 'vehicletype', 'vehicle', 'car type', 'cartype', 'tipo viatura'],
+      price:      ['preco parceiro', 'preco', 'preco venda', 'preço parceiro', 'preço', 'preço venda', 'price', 'pvp', 'total', 'amount', 'fare', 'valor', 'rate'],
+    };
+
+    // Build column index map by matching header names
+    const colMap = {};
+    for (const [field, aliases] of Object.entries(FIELD_ALIASES)) {
+      let idx = -1;
+      for (const alias of aliases) {
+        idx = header.indexOf(alias);
+        if (idx !== -1) break;
+      }
+      colMap[field] = idx;
+    }
+
+    // Fallback: position-based defaults when header matching fails
+    if (colMap.booking_id === -1) colMap.booking_id = 0;
+    if (colMap.date === -1) colMap.date = 1;
+    if (colMap.time === -1) colMap.time = 2;
+    if (colMap.name === -1) colMap.name = 3;
+    if (colMap.phone === -1) colMap.phone = 4;
+    if (colMap.pickup === -1) colMap.pickup = 5;
+    if (colMap.flight === -1) colMap.flight = 6;
+    if (colMap.destination === -1) colMap.destination = 7;
+    if (colMap.seats === -1) colMap.seats = 12;
+    if (colMap.vehicle_type === -1) colMap.vehicle_type = 13;
+    if (colMap.price === -1) colMap.price = 15;
+
+    const g = (row, field) => row[colMap[field]] !== undefined && row[colMap[field]] !== null ? String(row[colMap[field]]).trim() : '';
+
+    const dataRows = rows.slice(1).filter(r => g(r, 'booking_id') && g(r, 'name'));
+    importData = dataRows.map(r => {
+      const pickup = g(r, 'pickup');
+      const dest = g(r, 'destination');
+      const isPickupAirport = pickup.toUpperCase().includes('AIRPORT') || pickup.toUpperCase().includes('LIS');
+      const isDestAirport = dest.toUpperCase().includes('AIRPORT') || dest.toUpperCase().includes('LIS');
+      let dir = 'custom';
+      if (!isPickupAirport && isDestAirport) dir = 'h2a';
+      else if (isPickupAirport && !isDestAirport) dir = 'a2h';
+      const carType = g(r, 'vehicle_type').toLowerCase().includes('mini') ? 'van' : 'sedan';
+
+      const rawDate = r[colMap.date];
+      let dateStr = '';
+      if (rawDate) {
+        if (rawDate instanceof Date) dateStr = rawDate.toISOString().split('T')[0];
+        else if (typeof rawDate === 'number') dateStr = XLSX.SSF.format('yyyy-mm-dd', rawDate);
+        else dateStr = String(rawDate).split(' ')[0];
+      }
+
+      const rawTime = r[colMap.time];
+      let timeStr = '';
+      if (rawTime) {
+        if (rawTime instanceof Date) timeStr = rawTime.toTimeString().slice(0,5);
+        else if (typeof rawTime === 'number') {
+          const totalMin = Math.round(rawTime * 1440);
+          const h = Math.floor(totalMin / 60);
+          const m = totalMin % 60;
+          timeStr = String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0');
+        }
+        else timeStr = String(rawTime).slice(0,5);
+      }
+
+      return {
+        id: g(r, 'booking_id'),
+        hotel: partner.name,
+        partner_id: String(partnerId),
+        date: dateStr,
+        time: timeStr,
+        name: g(r, 'name'),
+        phone: g(r, 'phone'),
+        origin: dir === 'custom' ? pickup : (dir === 'h2a' ? pickup : ''),
+        destination: dir === 'custom' ? dest : (dir === 'a2h' ? dest : ''),
+        dir,
+        adults: g(r, 'seats') || '1',
+        car_type: carType,
+        price: g(r, 'price'),
+        driver_payout: calcDriverPayout(g(r, 'price')),
+        flight: g(r, 'flight'),
+        service_type: 'transfer',
+        status: 'pendente',
+        driver: '',
+        vehicle: '',
+      };
+    });
+
+    // Check for duplicates by Booking Id
+    const existingIds = new Set(transfers.map(t => String(t.id)));
+    const dupes = importData.filter(d => existingIds.has(d.id));
+    const newOnes = importData.filter(d => !existingIds.has(d.id));
+
+    document.getElementById('import-preview-count').textContent =
+      `📥 ${newOnes.length} serviços por importar`;
+    document.getElementById('import-preview-dupes').textContent =
+      dupes.length ? `⚠️ ${dupes.length} já existem (Booking ID duplicado) — vão ser ignorados` : '';
+    document.getElementById('import-preview').style.display = '';
+    document.getElementById('import-confirm-btn').style.display = newOnes.length ? '' : 'none';
+    importData = newOnes;
+  } catch (e) {
+    showToast('Erro ao ler ficheiro: ' + e.message);
+    console.error(e);
+  }
+}
+
+async function confirmImport() {
+  if (!importData.length) return;
+  const items = importData;
+  importData = [];
+  closeImportModal();
+  openBatchAssignFromImport(items);
+  showToast(`📥 ${items.length} serviços carregados — atribui motorista/viatura e guarda`);
+}
+
+// ── BATCH ASSIGNMENT MODAL (import-only: no DB write until save) ──────
+let batchAssignItems = [];
+
+function openBatchAssignFromImport(items) {
+  batchAssignItems = items.map(t => ({ ...t }));
+  if (!items.length) { showToast('Sem serviços para atribuir'); return; }
+
+  document.getElementById('batch-title').textContent = `📋 ${items.length} serviços importados`;
+  document.getElementById('batch-subtitle').textContent = 'Atribui motorista e viatura a cada serviço para confirmar.';
+
+  renderBatchAssign(items);
+  document.getElementById('batch-assign-modal').style.display = 'flex';
+}
+
+function closeBatchAssignModal() {
+  document.getElementById('batch-assign-modal').style.display = 'none';
+}
+
+async function saveBatchAssign() {
+  const btn = document.querySelector('#batch-assign-modal button:first-child');
+  btn.disabled = true;
+  btn.textContent = 'A guardar…';
+
+  // Merge form values into each item
+  const toSave = batchAssignItems.map(t => {
+    const driver = document.getElementById('bd-driver-' + t.id)?.value || '';
+    const vehicle = document.getElementById('bd-vehicle-' + t.id)?.value || '';
+    const driver_payout = document.getElementById('bd-payout-' + t.id)?.value || '';
+    return { ...t, driver, vehicle, driver_payout, status: t.status };
+  });
+
+  try {
+    const res = await fetch(`${API}?type=transfers`, {
+      method: 'POST',
+      body: JSON.stringify({ transfers: toSave }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Erro no servidor');
+
+    btn.disabled = false;
+    btn.textContent = 'Guardar todos';
+    closeBatchAssignModal();
+    await loadAll();
+    showToast(`${data.imported || 0} serviços guardados ✓`);
+  } catch (e) {
+    showToast('Erro ao guardar: ' + e.message);
+    btn.disabled = false;
+    btn.textContent = 'Guardar todos';
+  }
+}
+
+function renderBatchAssign(items) {
+  const tbody = document.getElementById('batch-tbody');
+  const assigned = items.filter(t => t.driver && t.vehicle).length;
+
+  document.getElementById('batch-progress').textContent =
+    `${assigned} / ${items.length} confirmados`;
+
+  tbody.innerHTML = items.map(t => {
+    const driverOpts = drivers.map(d => `<option value="${d.id}" ${String(t.driver) === String(d.id) ? 'selected' : ''}>${d.name}</option>`).join('');
+    const vehicleOpts = vehicles.map(v => `<option value="${v.id}" ${String(t.vehicle) === String(v.id) ? 'selected' : ''}>${v.name}</option>`).join('');
+    const isSaved = t.driver && t.vehicle;
+    return `<tr style="${isSaved ? 'opacity:0.6;' : ''}border-left:3px solid ${statusColor(t.status)};${isPremiumService(t) ? 'background:rgba(212,175,55,0.04);' : ''}">
+      <td>
+        <div class="cell-name">${t.name || '—'}</div>
+        <div class="cell-hotel">${partnerName(t)} ${premiumBadge(t)}</div>
+      </td>
+      <td>${dirLabel(t)}</td>
+      <td>
+        <div>${fmtDate(t.date)}</div>
+        <div class="cell-sub">${fmtTime(t.time)}</div>
+      </td>
+      <td>${(() => { const v = parseFloat(t.price); return isNaN(v) ? '—' : '€' + v.toFixed(2); })()}</td>
+      <td><input class="inline-input" type="number" min="0" step="0.01" id="bd-payout-${t.id}" value="${t.driver_payout || ''}" placeholder="0.00" onchange="onBatchChange('${t.id}')" style="width:80px;padding:4px 6px;border-radius:6px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-family:inherit;font-size:13px;text-align:center;" /></td>
+      <td>
+        <select class="inline-select" id="bd-driver-${t.id}" onchange="onBatchChange('${t.id}')" style="min-width:130px;">
+          <option value="">— motorista —</option>
+          ${driverOpts}
+        </select>
+      </td>
+      <td>
+        <select class="inline-select" id="bd-vehicle-${t.id}" onchange="onBatchChange('${t.id}')" style="min-width:130px;">
+          <option value="">— viatura —</option>
+          ${vehicleOpts}
+        </select>
+      </td>
+      <td>
+        <button class="btn-save" id="bd-save-${t.id}" onclick="saveBatchAssignment('${t.id}')" ${t.driver && t.vehicle ? 'disabled' : ''}>${isSaved ? '✓' : 'Guardar'}</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function onBatchChange(id) {
+  const btn = document.getElementById('bd-save-' + id);
+  btn.textContent = 'Guardar';
+  btn.disabled = false;
+}
+
+async function saveBatchAssignment(id) {
+  const driver = document.getElementById('bd-driver-' + id).value;
+  const vehicle = document.getElementById('bd-vehicle-' + id).value;
+  const driver_payout = document.getElementById('bd-payout-' + id).value;
+  if (!driver || !vehicle) { showToast('Seleciona motorista e viatura'); return; }
+
+  // Update local state only — DB write happens on "Guardar todos"
+  const item = batchAssignItems.find(t => String(t.id) === String(id));
+  if (item) { item.driver = driver; item.vehicle = vehicle; item.driver_payout = driver_payout; }
+
+  renderBatchAssign(batchAssignItems);
+  showToast('Motorista/viatura atribuídos ✓');
+}
+
+// ── INLINE ASSIGNMENT (pendentes table) ─────────
+function onAssignChange(id) {
+  const btn = document.getElementById('id-save-' + id);
+  btn.textContent = 'Guardar';
+  btn.disabled = false;
+}
+
+async function saveAssignment(id) {
+  const driver = document.getElementById('id-driver-' + id).value;
+  const vehicle = document.getElementById('id-vehicle-' + id).value;
+  const driver_payout = document.getElementById('id-payout-' + id).value;
+  if (!driver || !vehicle) { showToast('Seleciona motorista e viatura'); return; }
+
+  const btn = document.getElementById('id-save-' + id);
+  btn.disabled = true;
+  btn.textContent = 'A guardar…';
+
+  try {
+    const res = await fetch(`${API}?type=transfers`, {
+      method: 'PUT',
+      body: JSON.stringify({ id, driver, vehicle, driver_payout }),
+    });
+    if (!res.ok) throw new Error('Erro ao guardar');
+
+    btn.textContent = '✓';
+    btn.disabled = true;
+    await loadAll();
+    showToast('Serviço confirmado ✓');
+  } catch (e) {
+    showToast('Erro: ' + e.message);
+    btn.disabled = false;
+    btn.textContent = 'Guardar';
+  }
+}
+
+// ── INIT ──────────────────────────────────────────
+const PAGINA = new URLSearchParams(location.search).get('pagina') || 'servicos';
+switchTab(PAGINA);
+loadAll().then(() => switchTab(PAGINA));
+</script>
+</body>
+</html>

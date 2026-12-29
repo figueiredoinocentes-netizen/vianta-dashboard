@@ -26,6 +26,7 @@ import PFecho, { Onboarding as POnboarding } from './prototipo/comercial/Fecho';
 import PCrm from './prototipo/comercial/Crm';
 import PPropostas from './prototipo/comercial/Propostas';
 import PFechos from './prototipo/fechos/Fechos';
+import TGestor from "./prototipo/turismo/Gestor";
 import { PrototipoSolto } from "./prototipo/motoristas/ui";
 import MRegras from "./prototipo/motoristas/Regras";
 import { Inicio as PInicio, Acessos as PAcessos, Organograma as POrganograma, Colaboradores as PColaboradores, PorConstruir as PPorConstruir } from "./prototipo/Modulos";
@@ -58,6 +59,11 @@ const App = () => (
           <Route path="/stock" element={<Stock />} />
           <Route path="/contratos" element={<PFechos />} />
           <Route path="/propostas" element={<PPropostas />} />
+          <Route path="/turismo/servicos" element={<TGestor pagina="servicos" />} />
+          <Route path="/turismo/calendario" element={<TGestor pagina="calendario" />} />
+          <Route path="/turismo/parceiros" element={<TGestor pagina="parceiros" />} />
+          <Route path="/turismo/motoristas" element={<TGestor pagina="equipa" />} />
+          <Route path="/turismo/dashboard" element={<TGestor pagina="dashboard" />} />
           <Route path="/assistente" element={<Assistant />} />
           <Route path="/configuracoes" element={<Configuracoes />} />
           <Route path="/aios" element={<AiosPage />} />
@@ -86,8 +92,7 @@ const App = () => (
             <Route path="/motoristas/clientes" element={<MPessoas />} />
             <Route path="/motoristas/documentos" element={<MDocumentos />} />
             <Route path="/motoristas/regras" element={<MRegras />} />
-            <Route path="/turismo/servicos" element={<MTurismo />} />
-            <Route path="/turismo/parceiros" element={<PPorConstruir titulo="Parceiros de Turismo" texto="Hotéis, agências e colégios, com preços e comissões. Hoje vivem na app de transfers (sheet DB Transfers); passam a fichas de contacto com o papel Parceiro." />} />
+            <Route path="/turismo/pagamentos" element={<MTurismo />} />
             <Route path="/investidores/repasses" element={<MProprietarios />} />
             <Route path="/comercial/fecho" element={<PFecho />} />
             <Route path="/crm" element={<PCrm />} />

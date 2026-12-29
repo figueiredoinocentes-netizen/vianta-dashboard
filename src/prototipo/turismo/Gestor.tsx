@@ -1,0 +1,20 @@
+// Turismo: a plataforma de gestão de transfers e tours (gestor.html da app vianta-transfers) dentro do painel.
+// A página vive em public/turismo-gestor/ e, por agora, usa só dados fictícios (sandbox.js).
+import TopNav from '@/components/layout/TopNav';
+
+type Pagina = 'servicos' | 'calendario' | 'parceiros' | 'equipa' | 'dashboard';
+
+export default function Gestor({ pagina }: { pagina: Pagina }) {
+  return (
+    <div className="flex h-screen flex-col bg-background">
+      <TopNav />
+      <iframe
+        key={pagina}
+        src={`/turismo-gestor/index.html?pagina=${pagina}`}
+        title="Gestão de Turismo"
+        className="w-full flex-1 border-0"
+        allow="clipboard-write"
+      />
+    </div>
+  );
+}

@@ -1,0 +1,25 @@
+/* Cores e letra do painel por cima do gestor de transfers. Só visual. */
+:root {
+  color-scheme: dark;
+  --bg: hsl(220 20% 7%); --surface: hsl(220 20% 10%); --surface2: hsl(220 15% 14%);
+  --border: hsl(220 15% 18%); --border-strong: hsl(220 15% 28%);
+  --gold: hsl(40 90% 55%); --gold-light: hsl(40 90% 63%); --gold-dim: hsl(40 90% 55% / .14);
+  --text: hsl(210 40% 96%); --muted: hsl(215 15% 62%); --muted2: hsl(215 15% 55%);
+  --success-bg: rgb(16 185 129 / .15); --success-text: #6ee7b7;
+  --warning-bg: rgb(245 158 11 / .15); --warning-text: #fcd34d;
+  --info-bg: rgb(14 165 233 / .15); --info-text: #7dd3fc;
+  --danger-bg: rgb(239 68 68 / .15); --danger-text: #fca5a5;
+  --font: 'Inter', system-ui, sans-serif; --serif: 'Space Grotesk', sans-serif;
+}
+.topbar, .tab-switcher { display: none; }
+.page-header, .container { max-width: 1400px; }
+.page-header-title { font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 700; }
+.transfers-table tr:hover td { background: var(--surface2); }
+.btn-add, .btn-save, .filter-btn:hover, .filter-btn.active { color: hsl(40 30% 10%); }
+.filter-btn#premium-filter-btn.active { color: hsl(40 30% 10%) !important; }
+.badge-por-faturar, .status-select.por-faturar { background: rgb(139 92 246 / .18); color: #c4b5fd; }
+.btn-remove:hover { border-color: #fca5a5; color: #fca5a5; }
+.toast { background: hsl(220 15% 22%); }
+select option { background: hsl(220 20% 10%); color: hsl(210 40% 96%); }
+.aviso-proto { margin: 16px 28px 0; padding: 10px 14px; font-size: 13px; color: #fde68a; border: 1px solid rgb(245 158 11 / .4); background: rgb(245 158 11 / .1); border-radius: 12px; }
+.aviso-proto button { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
